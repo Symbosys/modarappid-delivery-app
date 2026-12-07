@@ -6,6 +6,10 @@ class RoutePaths {
   static const String login = '/login';
   static const String otpVerification = '/otp-verification';
   static const String onboarding = '/onboarding';
+  static const String onboardingVehicle = '/onboarding/vehicle';
+  static const String onboardingDocuments = '/onboarding/documents';
+  static const String onboardingBank = '/onboarding/bank';
+  static const String onboardingReview = '/onboarding/review';
   static const String kycVerification = '/onboarding/kyc';
   static const String pendingVerification = '/onboarding/pending';
 
@@ -30,6 +34,10 @@ class RouteNames {
   static const String login = 'login';
   static const String otpVerification = 'otp-verification';
   static const String onboarding = 'onboarding';
+  static const String onboardingVehicle = 'onboarding-vehicle';
+  static const String onboardingDocuments = 'onboarding-documents';
+  static const String onboardingBank = 'onboarding-bank';
+  static const String onboardingReview = 'onboarding-review';
   static const String kycVerification = 'kyc-verification';
   static const String pendingVerification = 'pending-verification';
 

@@ -84,6 +84,36 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
     }
   }
 
+  Future<RiderProfile?> updateOnboardingStep(
+    RiderProfile Function(RiderProfile current) transform, {
+    bool submitKyc = false,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final base = state.profile ??
+          const RiderProfile(
+            id: 'rider_local',
+            name: '',
+            phone: '+91 9876543210',
+          );
+      final nextProfile = transform(base);
+      final saved = submitKyc
+          ? await _repo.submitKyc(nextProfile)
+          : await _repo.saveOnboardingStep(nextProfile);
+      if (!mounted) return null;
+      state = state.copyWith(
+        isLoading: false,
+        isAuthenticated: true,
+        profile: saved,
+      );
+      return saved;
+    } catch (e) {
+      if (!mounted) return null;
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return null;
+    }
+  }
+
   Future<RiderProfile?> savePersonalAndVehicle({
     required String fullName,
     required String cityZone,

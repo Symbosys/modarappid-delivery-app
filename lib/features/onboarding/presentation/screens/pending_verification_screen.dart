@@ -4,199 +4,280 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/widgets/moda_brand_header.dart';
-import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/data/models/rider_auth_models.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
+import '../widgets/onboarding_illustrations.dart';
+import '../widgets/onboarding_step_scaffold.dart';
 
-/// Displays KYC review timeline and lets riders refresh status or preview approved mode.
+/// Displays Verification Submitted confirmation, 3-step review timeline & approval actions.
 class PendingVerificationScreen extends ConsumerWidget {
   const PendingVerificationScreen({super.key});
 
+  Future<void> _onNotifyApproval(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final updated = await ref
+        .read(riderAuthProvider.notifier)
+        .refreshVerificationStatus();
+    if (!context.mounted) return;
+
+    if (updated?.kycStatus == RiderKycStatus.verified) {
+      context.go(RoutePaths.dashboard);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          "Approval notifications enabled — we'll alert you as soon as you're approved!",
+        ),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _onGoToHome(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    await ref.read(riderAuthProvider.notifier).approveDemoVerification();
+    if (!context.mounted) return;
+    context.go(RoutePaths.dashboard);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(riderAuthProvider);
-    final profile = authState.profile;
-    final isLoading = authState.isLoading;
+    final isLoading = ref.watch(riderAuthProvider).isLoading;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          const ModaBrandHeader(
-            title: 'Verification Status',
-            subtitle: 'ModaRappid Partner Screening',
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: ModaOnboardingWavePainter()),
+            ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.lavenderSurface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.lavenderBorder),
-                    ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: ModaOnboardingTopBar(
+                    onBackPressed: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(RoutePaths.onboardingReview);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
                     child: Column(
                       children: [
-                        Container(
-                          width: 62,
-                          height: 62,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.hourglass_top_rounded,
-                            color: AppColors.primary,
-                            size: 32,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
+                        const VerificationSubmittedIllustration(),
+                        const SizedBox(height: 10),
                         const Text(
-                          'KYC Under Review',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Our onboarding team is verifying your license, RC, and payout details. Usually takes 2–4 hours.',
+                          'Verification Submitted!',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Poppins',
-                            fontSize: 12.5,
+                            fontSize: 25,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Your details have been successfully submitted\nfor verification.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13.8,
                             color: AppColors.textSecondary,
                             height: 1.4,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        DeliveryStatusBadge(
-                          label: profile?.kycStatus.label ?? 'Under Review',
-                          backgroundColor: AppColors.warningSurface,
-                          foregroundColor: AppColors.warning,
-                          icon: Icons.verified_outlined,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Application Progress',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                        const SizedBox(height: 18),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF6F2FE),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: const Color(0xFFE7DFFA),
+                            ),
+                          ),
+                          child: const Column(
+                            children: [
+                              _TimelineMilestoneRow(
+                                state: _MilestoneState.completed,
+                                title: 'Details Submitted',
+                                subtitle:
+                                    'Your documents and information are received.',
+                                showBottomConnector: true,
+                              ),
+                              _TimelineMilestoneRow(
+                                state: _MilestoneState.active,
+                                title: 'Under Review',
+                                subtitle:
+                                    'Our team will verify your details within 24–48 hours.',
+                                showBottomConnector: true,
+                              ),
+                              _TimelineMilestoneRow(
+                                state: _MilestoneState.upcoming,
+                                title: 'Verification Complete',
+                                subtitle:
+                                    "You'll be notified once your account is approved.",
+                                showBottomConnector: false,
+                              ),
+                            ],
                           ),
                         ),
+                        const SizedBox(height: 20),
+                        OnboardingGradientButton(
+                          label: 'Notify Me on Approval',
+                          leadingIcon: Icons.notifications_none_rounded,
+                          showTrailingArrow: false,
+                          isLoading: isLoading,
+                          onPressed: () => _onNotifyApproval(context, ref),
+                        ),
                         const SizedBox(height: 12),
-                        _buildStepRow(
-                          title: 'Phone Number Verified',
-                          subtitle: profile?.phone.isNotEmpty == true
-                              ? profile!.phone
-                              : '+91 Partner Account',
-                          isDone: true,
-                        ),
-                        const SizedBox(height: 10),
-                        _buildStepRow(
-                          title: 'Vehicle & Zone Submitted',
-                          subtitle: profile != null
-                              ? '${profile.vehicleType.label} • ${profile.cityZone}'
-                              : 'Vehicle & city registered',
-                          isDone: true,
-                        ),
-                        const SizedBox(height: 10),
-                        const _StepRowWidget(
-                          title: 'KYC & Bank Verification',
-                          subtitle: 'Reviewing submitted documents',
-                          isDone: false,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  ElevatedButton.icon(
-                    onPressed: isLoading
-                        ? null
-                        : () async {
-                            final updated = await ref
-                                .read(riderAuthProvider.notifier)
-                                .refreshVerificationStatus();
-                            if (!context.mounted) return;
-                            if (updated?.kycStatus == RiderKycStatus.verified) {
-                              context.go(RoutePaths.dashboard);
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Verification still in progress'),
-                                  behavior: SnackBarBehavior.floating,
+                        Container(
+                          width: double.infinity,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.primary,
+                              width: 1.25,
+                            ),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: isLoading
+                                  ? null
+                                  : () => _onGoToHome(context, ref),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 14),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.home_outlined,
+                                        color: AppColors.primary,
+                                        size: 21,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Go to Home',
+                                        style: TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF3E1D7A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              );
-                            }
-                          },
-                    icon: const Icon(Icons.refresh_rounded, size: 19),
-                    label: const Text('Refresh Status'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () async {
-                      await ref
-                          .read(riderAuthProvider.notifier)
-                          .approveDemoVerification();
-                      if (!context.mounted) return;
-                      context.go(RoutePaths.dashboard);
-                    },
-                    child: const Text('Approve & Preview Rider Home'),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: () => context.go(RoutePaths.onboarding),
-                        child: const Text(
-                          'Edit Details',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await ref.read(riderAuthProvider.notifier).logout();
-                          if (!context.mounted) return;
-                          context.go(RoutePaths.login);
-                        },
-                        child: const Text(
-                          'Log Out',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.danger,
-                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _MilestoneState { completed, active, upcoming }
+
+class _TimelineMilestoneRow extends StatelessWidget {
+  const _TimelineMilestoneRow({
+    required this.state,
+    required this.title,
+    required this.subtitle,
+    required this.showBottomConnector,
+  });
+
+  final _MilestoneState state;
+  final String title;
+  final String subtitle;
+  final bool showBottomConnector;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 30,
+            child: Column(
+              children: [
+                _MilestoneCircle(state: state),
+                if (showBottomConnector)
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 3),
+                      child: SizedBox(
+                        width: 2,
+                        child: CustomPaint(
+                          painter: _DashedConnectorPainter(),
                         ),
                       ),
-                    ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: showBottomConnector ? 16 : 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.35,
+                    ),
                   ),
                 ],
               ),
@@ -206,70 +287,91 @@ class PendingVerificationScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _buildStepRow({
-    required String title,
-    required String subtitle,
-    required bool isDone,
-  }) {
-    return _StepRowWidget(title: title, subtitle: subtitle, isDone: isDone);
-  }
 }
 
-class _StepRowWidget extends StatelessWidget {
-  const _StepRowWidget({
-    required this.title,
-    required this.subtitle,
-    required this.isDone,
-  });
+class _MilestoneCircle extends StatelessWidget {
+  const _MilestoneCircle({required this.state});
 
-  final String title;
-  final String subtitle;
-  final bool isDone;
+  final _MilestoneState state;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
+    switch (state) {
+      case _MilestoneState.completed:
+        return Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(
+            color: AppColors.primary,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.check_rounded,
+            size: 16,
+            color: Colors.white,
+          ),
+        );
+      case _MilestoneState.active:
+        return Container(
           width: 28,
           height: 28,
           decoration: BoxDecoration(
-            color: isDone ? AppColors.onlineSurface : AppColors.warningSurface,
+            color: const Color(0xFFEDE4FD),
             shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFC4B0F3),
+              width: 1.4,
+            ),
           ),
-          child: Icon(
-            isDone ? Icons.check_rounded : Icons.schedule_rounded,
+          child: const Icon(
+            Icons.schedule_rounded,
             size: 16,
-            color: isDone ? AppColors.online : AppColors.warning,
+            color: Color(0xFF4C1D95),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 11.5,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
+        );
+      case _MilestoneState.upcoming:
+        return Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFCFC7E3),
+              width: 1.4,
+            ),
           ),
-        ),
-      ],
-    );
+          child: const Icon(
+            Icons.check_rounded,
+            size: 15,
+            color: Color(0xFFAEA3CA),
+          ),
+        );
+    }
   }
+}
+
+class _DashedConnectorPainter extends CustomPainter {
+  const _DashedConnectorPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF8B5CF6)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+
+    const dash = 4.0;
+    const gap = 4.0;
+    double y = 0;
+    final x = size.width / 2;
+    while (y < size.height) {
+      final endY = (y + dash).clamp(0.0, size.height);
+      canvas.drawLine(Offset(x, y), Offset(x, endY), paint);
+      y += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

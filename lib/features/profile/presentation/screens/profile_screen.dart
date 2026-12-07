@@ -37,8 +37,8 @@ class ProfileScreen extends ConsumerWidget {
     return rawPhone;
   }
 
-  void _confirmLogout(BuildContext context, WidgetRef ref) {
-    showDialog<void>(
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -60,7 +60,7 @@ class ProfileScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text(
               'Cancel',
               style: TextStyle(
@@ -71,13 +71,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await ref.read(riderAuthProvider.notifier).logout();
-              if (context.mounted) {
-                context.go(RoutePaths.login);
-              }
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(96, 40),
               backgroundColor: AppColors.danger,
@@ -87,6 +81,12 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
     );
+
+    if (confirmed != true || !context.mounted) return;
+    await ref.read(riderAuthProvider.notifier).logout();
+    if (context.mounted) {
+      context.go(RoutePaths.login);
+    }
   }
 
   @override

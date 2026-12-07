@@ -70,16 +70,24 @@ class _DeliveryMainShellState extends ConsumerState<DeliveryMainShell> {
                   ],
                 ),
               ),
-            ),
-          Expanded(child: widget.navigationShell),
+            )
+          else
+            const SizedBox.shrink(),
+          Expanded(
+            key: const ValueKey<String>('shell_navigation_body'),
+            child: widget.navigationShell,
+          ),
         ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (activeOrder != null)
-            _ActiveDeliveryMiniBanner(order: activeOrder),
+            _ActiveDeliveryMiniBanner(order: activeOrder)
+          else
+            const SizedBox.shrink(),
           Container(
+            key: const ValueKey<String>('shell_bottom_nav'),
             decoration: const BoxDecoration(
               color: AppColors.background,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -87,7 +95,7 @@ class _DeliveryMainShellState extends ConsumerState<DeliveryMainShell> {
             child: SafeArea(
               top: false,
               child: SizedBox(
-                height: 62,
+                height: 66,
                 child: Row(
                   children: [
                     _NavItem(
@@ -99,8 +107,8 @@ class _DeliveryMainShellState extends ConsumerState<DeliveryMainShell> {
                     ),
                     _NavItem(
                       label: 'Orders',
-                      icon: Icons.inventory_2_outlined,
-                      activeIcon: Icons.inventory_2_rounded,
+                      icon: Icons.assignment_outlined,
+                      activeIcon: Icons.assignment_rounded,
                       isActive: widget.navigationShell.currentIndex == 1,
                       onTap: () => widget.navigationShell.goBranch(1),
                     ),
@@ -261,36 +269,36 @@ class _NavItem extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color:
-                    isActive ? AppColors.lavenderSurface : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFFF0E7FF) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
                 isActive ? activeIcon : icon,
                 color: isActive ? AppColors.primary : AppColors.textPrimary,
-                size: 21,
+                size: 22,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 10.5,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                color: isActive ? AppColors.primary : AppColors.textPrimary,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? AppColors.primary : AppColors.textPrimary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

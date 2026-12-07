@@ -18,15 +18,24 @@ import 'package:delivery_app/core/widgets/status_badge.dart';
 import 'package:delivery_app/features/auth/data/delivery_auth_repository.dart';
 import 'package:delivery_app/features/auth/data/models/rider_auth_models.dart';
 import 'package:delivery_app/features/auth/presentation/providers/rider_auth_provider.dart';
+import 'package:delivery_app/features/auth/presentation/screens/login_screen.dart';
+import 'package:delivery_app/features/auth/presentation/screens/otp_verification_screen.dart';
 import 'package:delivery_app/features/dashboard/data/delivery_dashboard_repository.dart';
 import 'package:delivery_app/features/dashboard/data/models/delivery_order_models.dart';
 import 'package:delivery_app/features/dashboard/presentation/providers/delivery_dashboard_provider.dart';
 import 'package:delivery_app/features/earnings/data/delivery_earnings_repository.dart';
 import 'package:delivery_app/features/earnings/presentation/providers/delivery_earnings_provider.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/onboarding_bank_screen.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/onboarding_documents_screen.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/onboarding_review_screen.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/onboarding_vehicle_screen.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/pending_verification_screen.dart';
+import 'package:delivery_app/features/onboarding/presentation/screens/rider_onboarding_screen.dart';
 import 'package:delivery_app/features/orders/data/delivery_orders_repository.dart';
 import 'package:delivery_app/features/orders/presentation/providers/delivery_orders_provider.dart';
 import 'package:delivery_app/features/profile/data/delivery_profile_repository.dart';
 import 'package:delivery_app/features/profile/presentation/providers/delivery_profile_provider.dart';
+import 'package:delivery_app/features/splash/presentation/screens/splash_screen.dart';
 
 class _StubDeliveryStorageService extends DeliveryStorageService {
   bool _isOnline = false;
@@ -333,8 +342,9 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Delivery Partner'), findsOneWidget);
-      expect(find.text('Rider Duty Home'), findsOneWidget);
-      expect(find.text("Today's Performance"), findsOneWidget);
+      expect(find.text("Today's Orders"), findsOneWidget);
+      expect(find.text('Quick Actions'), findsOneWidget);
+      expect(find.text('Start Delivering'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Orders'), findsOneWidget);
       expect(find.text('Earnings'), findsOneWidget);
@@ -382,7 +392,7 @@ void main() {
 
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Rider Duty Home'), findsOneWidget);
+      expect(find.text('Quick Actions'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -428,6 +438,42 @@ void main() {
 
   group('Phase 2 — Splash, OTP Auth & Onboarding/KYC Tests', () {
     testWidgets(
+        'SplashScreen renders ModaRappid Partner badge, illustration, headline and zero overflow across viewports',
+        (WidgetTester tester) async {
+      final sizes = <Size>[
+        const Size(360 * 2, 720 * 2),
+        const Size(390 * 2, 844 * 2),
+        const Size(768 * 2, 1024 * 2),
+      ];
+
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 2.0;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              deliveryAuthRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryAuthRepository()),
+            ],
+            child: const MaterialApp(
+              home: SplashScreen(redirectDelay: Duration(hours: 1)),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('ModaRappid'), findsNWidgets(2));
+        expect(find.text('Delivery Partner'), findsOneWidget);
+        expect(find.text('Deliver Fashion\nFaster with'), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      tester.view.resetPhysicalSize();
+    });
+
+    testWidgets(
         'SplashScreen routes unauthenticated rider to LoginScreen cleanly',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -455,8 +501,89 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Partner Sign In'), findsOneWidget);
+      expect(find.text('Login to Continue'), findsOneWidget);
       expect(find.text('Send OTP'), findsOneWidget);
+    });
+
+    testWidgets(
+        'LoginScreen renders brand lockup, +91 input, Send OTP, benefits & bottom rider cleanly across viewports',
+        (WidgetTester tester) async {
+      final sizes = <Size>[
+        const Size(360 * 2, 720 * 2),
+        const Size(390 * 2, 844 * 2),
+        const Size(768 * 2, 1024 * 2),
+      ];
+
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 2.0;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              deliveryAuthRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryAuthRepository()),
+            ],
+            child: const MaterialApp(home: LoginScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('ModaRappid'), findsOneWidget);
+        expect(find.text('Delivery Partner'), findsOneWidget);
+        expect(find.text('Login to Continue'), findsOneWidget);
+        expect(find.text('+91'), findsOneWidget);
+        expect(find.text('Send OTP'), findsOneWidget);
+        expect(find.text('Why join ModaRappid?'), findsOneWidget);
+        expect(find.text('Earn Daily\nPayouts'), findsOneWidget);
+        expect(find.text('Flexible\nDuty Time'), findsOneWidget);
+        expect(find.text('Be Your\nOwn Boss'), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      tester.view.resetPhysicalSize();
+    });
+
+    testWidgets(
+        'OtpVerificationScreen renders Verify OTP, phone format, Pinput, countdown, CTA & illustration across viewports',
+        (WidgetTester tester) async {
+      final sizes = <Size>[
+        const Size(360 * 2, 720 * 2),
+        const Size(390 * 2, 844 * 2),
+        const Size(768 * 2, 1024 * 2),
+      ];
+
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 2.0;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              deliveryAuthRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryAuthRepository()),
+            ],
+            child: const MaterialApp(
+              home: OtpVerificationScreen(phoneNumber: '+91 9876543210'),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('ModaRappid'), findsOneWidget);
+        expect(find.text('Delivery Partner'), findsOneWidget);
+        expect(find.text('Verify OTP'), findsOneWidget);
+        expect(find.text('Enter the 6-digit OTP sent to'), findsOneWidget);
+        expect(find.text('+91 98765 43210'), findsOneWidget);
+        expect(find.byType(Pinput), findsOneWidget);
+        expect(find.text('Resend OTP in  '), findsOneWidget);
+        expect(find.text('Verify & Continue'), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      tester.view.resetPhysicalSize();
     });
 
     testWidgets(
@@ -495,7 +622,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Rider Duty Home'), findsOneWidget);
+      expect(find.text('Quick Actions'), findsOneWidget);
     });
 
     testWidgets(
@@ -536,40 +663,139 @@ void main() {
 
       // 2. OTP screen with Pinput & countdown timer
       expect(find.text('Verify OTP'), findsOneWidget);
-      expect(find.textContaining('Resend in'), findsOneWidget);
+      expect(find.textContaining('Resend OTP in'), findsOneWidget);
       await tester.enterText(find.byType(Pinput), '123456');
       await tester.pumpAndSettle();
 
-      // 3. Step 1 Onboarding (Personal & Vehicle)
-      expect(find.text('Rider Onboarding'), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField).at(0), 'Md Saif');
-      await tester.tap(find.text('Scooter'));
-      await tester.pump();
-      await tester.enterText(find.byType(TextFormField).at(1), 'JH01AB1234');
-      await tester.ensureVisible(find.text('Continue to KYC'));
-      await tester.tap(find.text('Continue to KYC'));
+      // 3. Step 1: Personal Information
+      expect(find.text('Personal Information'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(0), 'Saif Alam');
+      final cityDropdown = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(cityDropdown);
+      await tester.tap(cityDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ranchi').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      // 4. Step 2 KYC & Payout Setup
-      expect(find.text('KYC & Payout Setup'), findsOneWidget);
-      final kycFields = find.byType(TextFormField);
-      await tester.enterText(kycFields.at(0), 'JH0120210045123');
-      await tester.enterText(kycFields.at(1), 'RCJH01AB1234');
-      await tester.enterText(kycFields.at(2), 'ABCDE1234F');
-      await tester.enterText(kycFields.at(5), 'saif@okicici');
+      // 4. Step 2: Vehicle Details
+      expect(find.text('Vehicle Details'), findsOneWidget);
+      await tester.tap(find.text('Scooter'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(0), 'JH01AB1234');
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      // 5. Step 3: Upload Driving License (Front & Back)
+      expect(find.text('Upload Driving License'), findsOneWidget);
+      await tester.ensureVisible(find.text('Upload Photo').first);
+      await tester.tap(find.text('Upload Photo').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use Sample Photo'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Upload Photo').first);
+      await tester.tap(find.text('Upload Photo').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use Sample Photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Uploaded'), findsNWidgets(2));
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      // 6. Step 4: Bank & UPI Details
+      expect(find.text('Bank & UPI Details'), findsOneWidget);
+      final bankFields = find.byType(TextFormField);
+      await tester.enterText(bankFields.at(1), '123456789012');
+      await tester.enterText(bankFields.at(2), 'HDFC0001234');
+      final bankDropdown = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(bankDropdown);
+      await tester.tap(bankDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HDFC Bank').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(bankFields.at(3), 'saif@upi');
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      // 7. Step 5: Review & Submit
+      expect(find.text('Review & Submit'), findsOneWidget);
+      expect(find.text('Scooter  •  JH01AB1234'), findsOneWidget);
+      expect(find.text('UPI: saif@upi'), findsOneWidget);
       await tester.ensureVisible(find.text('Submit for Verification'));
       await tester.tap(find.text('Submit for Verification'));
       await tester.pumpAndSettle();
 
-      // 5. Pending Verification -> Approve & Preview Rider Home
-      expect(find.text('Verification Status'), findsOneWidget);
-      expect(find.text('KYC Under Review'), findsOneWidget);
-      await tester.ensureVisible(find.text('Approve & Preview Rider Home'));
-      await tester.tap(find.text('Approve & Preview Rider Home'));
+      // 8. Pending Verification -> Go to Home (Approve & Enter Rider Duty Home)
+      expect(find.text('Verification Submitted!'), findsOneWidget);
+      expect(find.text('Details Submitted'), findsOneWidget);
+      expect(find.text('Under Review'), findsOneWidget);
+      expect(find.text('Verification Complete'), findsOneWidget);
+      expect(find.text('Notify Me on Approval'), findsOneWidget);
+      await tester.ensureVisible(find.text('Go to Home'));
+      await tester.tap(find.text('Go to Home'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Rider Duty Home'), findsOneWidget);
+      expect(find.text('Quick Actions'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'All 5 onboarding stepper screens render cleanly across Compact (360px), Regular (390px) and Tablet (768px) viewports',
+        (WidgetTester tester) async {
+      final sizes = <Size>[
+        const Size(360 * 2, 720 * 2),
+        const Size(390 * 2, 844 * 2),
+        const Size(768 * 2, 1024 * 2),
+      ];
+      final screens = <Widget>[
+        const RiderOnboardingScreen(),
+        const OnboardingVehicleScreen(),
+        const OnboardingDocumentsScreen(),
+        const OnboardingBankScreen(),
+        const OnboardingReviewScreen(),
+        const PendingVerificationScreen(),
+      ];
+
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 2.0;
+
+        for (final screen in screens) {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                deliveryAuthRepositoryProvider.overrideWithValue(
+                  _FakeDeliveryAuthRepository(
+                    initialProfile: const RiderProfile(
+                      id: 'rider_1',
+                      name: 'Saif Alam',
+                      phone: '+91 9876543210',
+                      cityZone: 'Ranchi',
+                      vehicleType: RiderVehicleType.bike,
+                      vehicleNumber: 'JH01AB1234',
+                      bankName: 'HDFC Bank',
+                      bankAccountNumber: '9876541234',
+                      upiId: 'saif@upi',
+                    ),
+                  ),
+                ),
+              ],
+              child: MaterialApp(home: screen),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        }
+      }
+
+      tester.view.resetPhysicalSize();
     });
   });
 
@@ -615,16 +841,16 @@ void main() {
       expect(find.text('PICKUP • StyleHub Boutique'), findsOneWidget);
       expect(find.text('COD ₹1199'), findsOneWidget);
 
-      // Reject incoming request -> updates acceptance rate to 95%
+      // Reject incoming request -> remains Online without request card
       await tester.ensureVisible(find.text('Reject'));
       await tester.tap(find.text('Reject'));
       await tester.pumpAndSettle();
       expect(find.text('NEW REQUEST'), findsNothing);
-      expect(find.text('95%'), findsOneWidget);
+      expect(find.text("You're Online and Ready to Deliver"), findsOneWidget);
 
-      // Ping Order -> Accept Order
-      await tester.ensureVisible(find.text('Ping Order'));
-      await tester.tap(find.text('Ping Order'));
+      // Scan Order -> Accept Order
+      await tester.ensureVisible(find.text('Scan Order'));
+      await tester.tap(find.text('Scan Order'));
       await tester.pump();
       expect(find.text('NEW REQUEST'), findsOneWidget);
 
@@ -959,9 +1185,10 @@ void main() {
       await tester.tap(find.text('Reject'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Urban Wear Studio'), findsOneWidget);
-      await tester.ensureVisible(find.text('Accept').first);
-      await tester.tap(find.text('Accept').first);
+      expect(find.text('Order #MODAR-90425'), findsOneWidget);
+      expect(find.text('Pickup: Urban Wear Studio'), findsOneWidget);
+      await tester.ensureVisible(find.text('Navigate').at(1));
+      await tester.tap(find.text('Navigate').at(1));
       await tester.pumpAndSettle();
 
       expect(find.text('DROP LEG'), findsNothing);
@@ -1048,6 +1275,81 @@ void main() {
       }
 
       tester.view.resetPhysicalSize();
+    });
+
+    testWidgets(
+        'Dynamic connectivity changes and dialog logout transitions preserve shell dependents cleanly',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final connectivityNotifier = _FixedConnectivityNotifier(true);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryInitialRouteProvider
+                .overrideWithValue(RoutePaths.dashboard),
+            deliveryStorageServiceProvider
+                .overrideWithValue(_StubDeliveryStorageService()),
+            deliveryAuthRepositoryProvider.overrideWithValue(
+              _FakeDeliveryAuthRepository(
+                initialProfile: const RiderProfile(
+                  id: 'rider_1',
+                  name: 'Saif Rider',
+                  phone: '9876543210',
+                  cityZone: 'Ranchi',
+                  vehicleType: RiderVehicleType.bike,
+                  vehicleNumber: 'JH 01 AB 4821',
+                  kycStatus: RiderKycStatus.verified,
+                ),
+              ),
+            ),
+            deliveryDashboardRepositoryProvider
+                .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
+            isDeviceOnlineProvider.overrideWith((_) => connectivityNotifier),
+            locationTrackingServiceProvider
+                .overrideWithValue(const _StubLocationTrackingService()),
+            socketTrackingServiceProvider
+                .overrideWithValue(_StubSocketTrackingService()),
+          ],
+          child: const DeliveryApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Dynamically toggle connectivity false -> true while shell & tabs are active
+      connectivityNotifier.state = false;
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No Internet Connection — Waiting to reconnect'),
+        findsOneWidget,
+      );
+
+      connectivityNotifier.state = true;
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No Internet Connection — Waiting to reconnect'),
+        findsNothing,
+      );
+
+      // Navigate to Profile, open Log Out dialog and confirm logout cleanly
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Log Out'));
+      await tester.tap(find.text('Log Out'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Log Out'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Login to Continue'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

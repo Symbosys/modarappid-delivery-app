@@ -7,7 +7,10 @@ import '../../features/auth/presentation/screens/otp_verification_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/earnings/presentation/screens/earnings_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
-import '../../features/onboarding/presentation/screens/kyc_verification_screen.dart';
+import '../../features/onboarding/presentation/screens/onboarding_bank_screen.dart';
+import '../../features/onboarding/presentation/screens/onboarding_documents_screen.dart';
+import '../../features/onboarding/presentation/screens/onboarding_review_screen.dart';
+import '../../features/onboarding/presentation/screens/onboarding_vehicle_screen.dart';
 import '../../features/onboarding/presentation/screens/pending_verification_screen.dart';
 import '../../features/onboarding/presentation/screens/rider_onboarding_screen.dart';
 import '../../features/orders/presentation/screens/orders_history_screen.dart';
@@ -56,9 +59,29 @@ GoRouter buildDeliveryRouter({
         builder: (context, state) => const RiderOnboardingScreen(),
       ),
       GoRoute(
+        path: RoutePaths.onboardingVehicle,
+        name: RouteNames.onboardingVehicle,
+        builder: (context, state) => const OnboardingVehicleScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.onboardingDocuments,
+        name: RouteNames.onboardingDocuments,
+        builder: (context, state) => const OnboardingDocumentsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.onboardingBank,
+        name: RouteNames.onboardingBank,
+        builder: (context, state) => const OnboardingBankScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.onboardingReview,
+        name: RouteNames.onboardingReview,
+        builder: (context, state) => const OnboardingReviewScreen(),
+      ),
+      GoRoute(
         path: RoutePaths.kycVerification,
         name: RouteNames.kycVerification,
-        builder: (context, state) => const KycVerificationScreen(),
+        builder: (context, state) => const OnboardingDocumentsScreen(),
       ),
       GoRoute(
         path: RoutePaths.pendingVerification,

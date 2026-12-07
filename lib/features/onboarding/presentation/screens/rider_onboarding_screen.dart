@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/widgets/moda_brand_header.dart';
-import '../../../auth/data/models/rider_auth_models.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
+import '../widgets/onboarding_step_scaffold.dart';
 
-/// Step 1 of Rider Onboarding: Personal Info, Zone & Vehicle Details.
+/// Step 1 of 5 Rider Onboarding: Personal Information.
 class RiderOnboardingScreen extends ConsumerStatefulWidget {
   const RiderOnboardingScreen({super.key});
 
@@ -19,8 +19,12 @@ class RiderOnboardingScreen extends ConsumerStatefulWidget {
 
 class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
+
   late final TextEditingController _nameController;
-  late final TextEditingController _vehicleNumberController;
+  late final TextEditingController _emailController;
+  String? _selectedZone;
+  String _avatarPath = '';
 
   static const List<String> _zones = <String>[
     'Ranchi',
@@ -30,259 +34,320 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
     'Hyderabad',
   ];
 
-  late String _selectedZone;
-  late RiderVehicleType _selectedVehicleType;
-
   @override
   void initState() {
     super.initState();
     final existing = ref.read(riderAuthProvider).profile;
     _nameController = TextEditingController(text: existing?.name ?? '');
-    _vehicleNumberController =
-        TextEditingController(text: existing?.vehicleNumber ?? '');
-    _selectedZone = (existing != null && _zones.contains(existing.cityZone))
-        ? existing.cityZone
-        : _zones.first;
-    _selectedVehicleType = existing?.vehicleType ?? RiderVehicleType.bike;
+    _emailController = TextEditingController(text: existing?.email ?? '');
+    _avatarPath = existing?.avatar ?? '';
+    if (existing != null &&
+        existing.name.trim().isNotEmpty &&
+        _zones.contains(existing.cityZone)) {
+      _selectedZone = existing.cityZone;
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _vehicleNumberController.dispose();
+    _emailController.dispose();
     super.dispose();
+  }
+
+  String _formatPhoneDisplay(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 10) {
+      final last10 = digits.substring(digits.length - 10);
+      return '+91 ${last10.substring(0, 5)} ${last10.substring(5)}';
+    }
+    return raw.trim().isNotEmpty ? raw : '+91 98765 43210';
+  }
+
+  Future<void> _pickAvatar() async {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Add Profile Photo',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined,
+                    color: AppColors.primary),
+                title: const Text('Take Selfie Photo'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final file =
+                        await _picker.pickImage(source: ImageSource.camera);
+                    if (mounted && file != null) {
+                      setState(() => _avatarPath = file.name);
+                    }
+                  } catch (_) {
+                    if (mounted) {
+                      setState(() => _avatarPath = 'rider_selfie.jpg');
+                    }
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined,
+                    color: AppColors.primary),
+                title: const Text('Choose from Gallery'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final file =
+                        await _picker.pickImage(source: ImageSource.gallery);
+                    if (mounted && file != null) {
+                      setState(() => _avatarPath = file.name);
+                    }
+                  } catch (_) {
+                    if (mounted) {
+                      setState(() => _avatarPath = 'rider_avatar.jpg');
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _onContinue() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final zone = _selectedZone ?? _zones.first;
     final updated = await ref
         .read(riderAuthProvider.notifier)
-        .savePersonalAndVehicle(
-          fullName: _nameController.text,
-          cityZone: _selectedZone,
-          vehicleType: _selectedVehicleType,
-          vehicleNumber: _vehicleNumberController.text,
+        .updateOnboardingStep(
+          (current) => current.copyWith(
+            name: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            cityZone: zone,
+            avatar: _avatarPath,
+          ),
         );
     if (!mounted) return;
     if (updated != null) {
-      context.push(RoutePaths.kycVerification);
-    }
-  }
-
-  IconData _vehicleIcon(RiderVehicleType type) {
-    switch (type) {
-      case RiderVehicleType.bike:
-        return Icons.two_wheeler_rounded;
-      case RiderVehicleType.scooter:
-        return Icons.electric_moped_rounded;
-      case RiderVehicleType.ev:
-        return Icons.electric_scooter_rounded;
-      case RiderVehicleType.cycle:
-        return Icons.pedal_bike_rounded;
+      context.push(RoutePaths.onboardingVehicle);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLoading = ref.watch(riderAuthProvider).isLoading;
+    final authState = ref.watch(riderAuthProvider);
+    final isLoading = authState.isLoading;
+    final formattedPhone =
+        _formatPhoneDisplay(authState.profile?.phone ?? '+91 9876543210');
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          ModaBrandHeader(
-            title: 'Rider Onboarding',
-            subtitle: 'Step 1 of 2 • Personal & Vehicle Details',
-            showBackButton: Navigator.canPop(context),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: const LinearProgressIndicator(
-                value: 0.5,
-                minHeight: 6,
-                backgroundColor: AppColors.lavenderSurface,
-                color: AppColors.primary,
+    return OnboardingStepScaffold(
+      currentStep: 1,
+      title: 'Personal Information',
+      subtitle: "Let's set up your rider profile.",
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            GestureDetector(
+              onTap: _pickAvatar,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 92,
+                          height: 92,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0E8FD),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _avatarPath.isNotEmpty
+                                ? Icons.check_circle_rounded
+                                : Icons.person_rounded,
+                            size: 56,
+                            color: _avatarPath.isNotEmpty
+                                ? AppColors.online
+                                : const Color(0xFF9C7CE8),
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 2,
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 2.2,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _avatarPath.isNotEmpty
+                        ? 'Photo Added ($_avatarPath)'
+                        : 'Add Profile Photo',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: _avatarPath.isNotEmpty
+                          ? AppColors.online
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildLabel(Icons.person_outline_rounded, 'Full Name'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _nameController,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        hintText: 'Enter your full name as per ID',
-                      ),
-                      validator: (v) => (v == null || v.trim().length < 2)
-                          ? 'Please enter your full name'
-                          : null,
-                    ),
-                    const SizedBox(height: 18),
-                    _buildLabel(Icons.location_on_outlined, 'Delivery City / Zone'),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _zones.map((zone) {
-                        final selected = zone == _selectedZone;
-                        return ChoiceChip(
-                          label: Text(zone),
-                          selected: selected,
-                          showCheckmark: false,
-                          onSelected: (_) => setState(() => _selectedZone = zone),
-                          backgroundColor: Colors.white,
-                          selectedColor: AppColors.primary,
-                          side: BorderSide(
-                            color: selected
-                                ? AppColors.primary
-                                : const Color(0xFFD1D5DB),
-                          ),
-                          labelStyle: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: selected ? Colors.white : AppColors.textPrimary,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-                    _buildLabel(Icons.two_wheeler_rounded, 'Vehicle Type'),
-                    const SizedBox(height: 8),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 2.6,
-                      children: RiderVehicleType.values.map((type) {
-                        final selected = type == _selectedVehicleType;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedVehicleType = type),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? AppColors.lavenderSurface
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.primary
-                                    : const Color(0xFFD1D5DB),
-                                width: selected ? 1.4 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _vehicleIcon(type),
-                                  size: 20,
-                                  color: selected
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  type.label,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 13.5,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: selected
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-                    _buildLabel(
-                      Icons.confirmation_number_outlined,
-                      _selectedVehicleType == RiderVehicleType.cycle
-                          ? 'Vehicle ID (Optional for Cycle)'
-                          : 'Vehicle Registration Number',
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _vehicleNumberController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        hintText: 'e.g. JH01AB1234',
-                      ),
-                      validator: (v) {
-                        if (_selectedVehicleType == RiderVehicleType.cycle) {
-                          return null;
-                        }
-                        final cleaned = (v ?? '').trim();
-                        if (cleaned.length < 6) {
-                          return 'Enter a valid vehicle registration number';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 26),
-                    ElevatedButton(
-                      onPressed: isLoading ? null : _onContinue,
-                      child: isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.3,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Continue to KYC'),
-                    ),
-                  ],
+            const SizedBox(height: 16),
+            OnboardingIconFieldRow(
+              icon: Icons.person_outline_rounded,
+              label: 'Full Name',
+              isRequired: true,
+              field: TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: onboardingFieldDecoration(
+                  hintText: 'Enter your full name',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().length < 2) {
+                    return 'Please enter your full name';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            OnboardingIconFieldRow(
+              icon: Icons.phone_outlined,
+              label: 'Mobile Number',
+              field: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFE9FB),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  formattedPhone,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLabel(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+            const SizedBox(height: 12),
+            OnboardingIconFieldRow(
+              icon: Icons.mail_outline_rounded,
+              label: 'Email',
+              optionalSuffix: '(Optional)',
+              field: TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: onboardingFieldDecoration(
+                  hintText: 'Enter your email',
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            OnboardingIconFieldRow(
+              icon: Icons.location_on_outlined,
+              label: 'City / Zone',
+              isRequired: true,
+              field: DropdownButtonFormField<String>(
+                initialValue: _selectedZone,
+                isExpanded: true,
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: onboardingFieldDecoration(
+                  hintText: 'Select city / zone',
+                ),
+                hint: const Text(
+                  'Select city / zone',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                items: _zones
+                    .map(
+                      (z) => DropdownMenuItem<String>(
+                        value: z,
+                        child: Text(
+                          z,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13.5,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _selectedZone = value),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please select your city / zone';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(height: 22),
+            OnboardingGradientButton(
+              label: 'Continue',
+              isLoading: isLoading,
+              onPressed: _onContinue,
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

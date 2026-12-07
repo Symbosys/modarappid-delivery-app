@@ -85,8 +85,12 @@ class RiderProfile {
     this.rcNumber = '',
     this.idProofNumber = '',
     this.dlImagePath = '',
+    this.dlBackImagePath = '',
     this.rcImagePath = '',
     this.idImagePath = '',
+    this.email = '',
+    this.accountHolderName = '',
+    this.bankName = '',
     this.bankAccountNumber = '',
     this.ifscCode = '',
     this.upiId = '',
@@ -109,8 +113,12 @@ class RiderProfile {
   final String rcNumber;
   final String idProofNumber;
   final String dlImagePath;
+  final String dlBackImagePath;
   final String rcImagePath;
   final String idImagePath;
+  final String email;
+  final String accountHolderName;
+  final String bankName;
   final String bankAccountNumber;
   final String ifscCode;
   final String upiId;
@@ -137,8 +145,12 @@ class RiderProfile {
     String? rcNumber,
     String? idProofNumber,
     String? dlImagePath,
+    String? dlBackImagePath,
     String? rcImagePath,
     String? idImagePath,
+    String? email,
+    String? accountHolderName,
+    String? bankName,
     String? bankAccountNumber,
     String? ifscCode,
     String? upiId,
@@ -160,8 +172,12 @@ class RiderProfile {
       rcNumber: rcNumber ?? this.rcNumber,
       idProofNumber: idProofNumber ?? this.idProofNumber,
       dlImagePath: dlImagePath ?? this.dlImagePath,
+      dlBackImagePath: dlBackImagePath ?? this.dlBackImagePath,
       rcImagePath: rcImagePath ?? this.rcImagePath,
       idImagePath: idImagePath ?? this.idImagePath,
+      email: email ?? this.email,
+      accountHolderName: accountHolderName ?? this.accountHolderName,
+      bankName: bankName ?? this.bankName,
       bankAccountNumber: bankAccountNumber ?? this.bankAccountNumber,
       ifscCode: ifscCode ?? this.ifscCode,
       upiId: upiId ?? this.upiId,
@@ -185,8 +201,12 @@ class RiderProfile {
       'rcNumber': rcNumber,
       'idProofNumber': idProofNumber,
       'dlImagePath': dlImagePath,
+      'dlBackImagePath': dlBackImagePath,
       'rcImagePath': rcImagePath,
       'idImagePath': idImagePath,
+      'email': email,
+      'accountHolderName': accountHolderName,
+      'bankName': bankName,
       'bankAccountNumber': bankAccountNumber,
       'ifscCode': ifscCode,
       'upiId': upiId,
@@ -211,8 +231,12 @@ class RiderProfile {
       rcNumber: json['rcNumber']?.toString() ?? '',
       idProofNumber: json['idProofNumber']?.toString() ?? '',
       dlImagePath: json['dlImagePath']?.toString() ?? '',
+      dlBackImagePath: json['dlBackImagePath']?.toString() ?? '',
       rcImagePath: json['rcImagePath']?.toString() ?? '',
       idImagePath: json['idImagePath']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      accountHolderName: json['accountHolderName']?.toString() ?? '',
+      bankName: json['bankName']?.toString() ?? '',
       bankAccountNumber: json['bankAccountNumber']?.toString() ?? '',
       ifscCode: json['ifscCode']?.toString() ?? '',
       upiId: json['upiId']?.toString() ?? '',

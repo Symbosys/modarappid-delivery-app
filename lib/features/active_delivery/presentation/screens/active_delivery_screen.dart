@@ -177,6 +177,9 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
         );
 
     await _showDeliveryCompletedDialog(order);
+    if (mounted) {
+      context.go(RoutePaths.dashboard);
+    }
   }
 
   Future<void> _showDeliveryCompletedDialog(DeliveryOrderTask order) {
@@ -223,10 +226,7 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
             ),
             const SizedBox(height: 18),
             ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go(RoutePaths.dashboard);
-              },
+              onPressed: () => Navigator.pop(ctx),
               child: const Text('Back to Duty Home'),
             ),
           ],
