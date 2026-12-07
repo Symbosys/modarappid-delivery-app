@@ -1,17 +1,22 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/widgets/moda_brand_header.dart';
-import '../../core/widgets/status_badge.dart';
+import '../../features/active_delivery/presentation/screens/active_delivery_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_verification_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
+import '../../features/earnings/presentation/screens/earnings_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/onboarding/presentation/screens/kyc_verification_screen.dart';
 import '../../features/onboarding/presentation/screens/pending_verification_screen.dart';
 import '../../features/onboarding/presentation/screens/rider_onboarding_screen.dart';
+import '../../features/orders/presentation/screens/orders_history_screen.dart';
+import '../../features/orders/presentation/screens/trip_details_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/profile/presentation/screens/vehicle_kyc_screen.dart';
 import '../../features/shell/presentation/screens/delivery_main_shell.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
+import '../../features/support/presentation/screens/support_screen.dart';
 import 'route_names.dart';
 
 final deliveryInitialRouteProvider = Provider<String>((ref) => RoutePaths.splash);
@@ -79,12 +84,7 @@ GoRouter buildDeliveryRouter({
               GoRoute(
                 path: RoutePaths.orders,
                 name: RouteNames.orders,
-                builder: (context, state) => const _TabFoundationView(
-                  title: 'My Trips',
-                  subtitle: 'Active, completed & cancelled deliveries',
-                  icon: Icons.inventory_2_outlined,
-                  phaseHint: 'Full orders & trip history UI comes in Phase 4.',
-                ),
+                builder: (context, state) => const OrdersHistoryScreen(),
               ),
             ],
           ),
@@ -93,12 +93,7 @@ GoRouter buildDeliveryRouter({
               GoRoute(
                 path: RoutePaths.earnings,
                 name: RouteNames.earnings,
-                builder: (context, state) => const _TabFoundationView(
-                  title: 'Earnings & Payouts',
-                  subtitle: 'Daily breakdown, incentives & withdrawals',
-                  icon: Icons.account_balance_wallet_outlined,
-                  phaseHint: 'Full earnings & payout UI comes in Phase 4.',
-                ),
+                builder: (context, state) => const EarningsScreen(),
               ),
             ],
           ),
@@ -107,12 +102,7 @@ GoRouter buildDeliveryRouter({
               GoRoute(
                 path: RoutePaths.profile,
                 name: RouteNames.profile,
-                builder: (context, state) => const _TabFoundationView(
-                  title: 'Rider Profile',
-                  subtitle: 'Vehicle, KYC documents, support & settings',
-                  icon: Icons.person_outline_rounded,
-                  phaseHint: 'Full rider profile & KYC screens come in Phase 4.',
-                ),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),
@@ -123,11 +113,7 @@ GoRouter buildDeliveryRouter({
         name: RouteNames.activeDelivery,
         builder: (context, state) {
           final orderId = state.pathParameters['orderId'] ?? '';
-          return _PhaseRouteScaffold(
-            title: 'Active Delivery',
-            subtitle: 'Order #$orderId live delivery workflow (Phase 4)',
-            icon: Icons.delivery_dining_rounded,
-          );
+          return ActiveDeliveryScreen(orderId: orderId);
         },
       ),
       GoRoute(
@@ -135,110 +121,24 @@ GoRouter buildDeliveryRouter({
         name: RouteNames.tripDetails,
         builder: (context, state) {
           final orderId = state.pathParameters['orderId'] ?? '';
-          return _PhaseRouteScaffold(
-            title: 'Trip Details',
-            subtitle: 'Breakdown for order #$orderId (Phase 4)',
-            icon: Icons.receipt_long_outlined,
-          );
+          return TripDetailsScreen(orderId: orderId);
         },
       ),
       GoRoute(
         path: RoutePaths.notifications,
         name: RouteNames.notifications,
-        builder: (context, state) => const _PhaseRouteScaffold(
-          title: 'Notifications',
-          subtitle: 'Order alerts & payout updates (Phase 4)',
-          icon: Icons.notifications_none_rounded,
-        ),
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: RoutePaths.vehicleKyc,
         name: RouteNames.vehicleKyc,
-        builder: (context, state) => const _PhaseRouteScaffold(
-          title: 'Vehicle & KYC',
-          subtitle: 'Verified bike, license & bank details (Phase 4)',
-          icon: Icons.badge_outlined,
-        ),
+        builder: (context, state) => const VehicleKycScreen(),
       ),
       GoRoute(
         path: RoutePaths.support,
         name: RouteNames.support,
-        builder: (context, state) => const _PhaseRouteScaffold(
-          title: 'Rider Support & SOS',
-          subtitle: '24/7 partner helpline & FAQs (Phase 4)',
-          icon: Icons.headset_mic_outlined,
-        ),
+        builder: (context, state) => const SupportScreen(),
       ),
     ],
   );
-}
-
-class _TabFoundationView extends StatelessWidget {
-  const _TabFoundationView({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.phaseHint,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final String phaseHint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        ModaBrandHeader(title: title, subtitle: subtitle),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            child: DeliveryStateCard(
-              icon: icon,
-              title: title,
-              message: phaseHint,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PhaseRouteScaffold extends StatelessWidget {
-  const _PhaseRouteScaffold({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          ModaBrandHeader(
-            title: title,
-            subtitle: subtitle,
-            showBackButton: true,
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: DeliveryStateCard(
-                icon: icon,
-                title: title,
-                message: subtitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

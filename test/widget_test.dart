@@ -20,6 +20,10 @@ import 'package:delivery_app/features/auth/presentation/providers/rider_auth_pro
 import 'package:delivery_app/features/dashboard/data/delivery_dashboard_repository.dart';
 import 'package:delivery_app/features/dashboard/data/models/delivery_order_models.dart';
 import 'package:delivery_app/features/dashboard/presentation/providers/delivery_dashboard_provider.dart';
+import 'package:delivery_app/features/earnings/data/delivery_earnings_repository.dart';
+import 'package:delivery_app/features/earnings/presentation/providers/delivery_earnings_provider.dart';
+import 'package:delivery_app/features/orders/data/delivery_orders_repository.dart';
+import 'package:delivery_app/features/orders/presentation/providers/delivery_orders_provider.dart';
 
 class _StubDeliveryStorageService extends DeliveryStorageService {
   bool _isOnline = false;
@@ -115,6 +119,76 @@ class _FakeDeliveryDashboardRepository extends DeliveryDashboardRepository {
 
   @override
   Future<void> rejectOrder(String orderId) async {}
+}
+
+class _FakeDeliveryOrdersRepository extends DeliveryOrdersRepository {
+  _FakeDeliveryOrdersRepository()
+      : super(
+          dioClient: DeliveryDioClient(
+            storageService: DeliveryStorageService(),
+          ),
+        );
+
+  @override
+  Future<List<DeliveryOrderTask>> fetchOrders() async =>
+      DeliveryOrdersRepository.sampleHistoryOrders();
+
+  @override
+  Future<DeliveryOrderTask> updateOrderStatus({
+    required DeliveryOrderTask order,
+    required DeliveryOrderStage nextStage,
+    String? otp,
+    String? proofPhotoPath,
+  }) async {
+    return order.copyWith(stage: nextStage);
+  }
+}
+
+class _FakeDeliveryEarningsRepository extends DeliveryEarningsRepository {
+  _FakeDeliveryEarningsRepository()
+      : super(
+          dioClient: DeliveryDioClient(
+            storageService: DeliveryStorageService(),
+          ),
+        );
+
+  @override
+  Future<EarningsSnapshot> fetchEarnings() async {
+    return const EarningsSnapshot(
+      walletBalance: 1480,
+      todayEarnings: 640,
+      weekEarnings: 4320,
+      monthEarnings: 16850,
+      todayTrips: 8,
+      weekTrips: 52,
+      monthTrips: 214,
+      dailyBars: [420, 580, 610, 490, 720, 860, 640],
+      transactions: [
+        PayoutTransaction(
+          id: 'txn_1',
+          title: 'Order #MODAR-90388 Payout',
+          subtitle: 'Base ₹60 + Surge ₹10 • Prepaid',
+          amount: 70,
+          isCredit: true,
+          timeLabel: 'Today, 10:34 AM',
+        ),
+        PayoutTransaction(
+          id: 'txn_2',
+          title: 'Order #MODAR-90372 Payout',
+          subtitle: 'Base ₹70 • COD Settled',
+          amount: 70,
+          isCredit: true,
+          timeLabel: 'Today, 9:43 AM',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> withdraw({
+    required double amount,
+    required String methodLabel,
+  }) async {}
 }
 
 class _FakeDeliveryAuthRepository extends DeliveryAuthRepository {
@@ -228,6 +302,10 @@ void main() {
                 .overrideWithValue(RoutePaths.dashboard),
             deliveryDashboardRepositoryProvider
                 .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
             locationTrackingServiceProvider
                 .overrideWithValue(const _StubLocationTrackingService()),
             socketTrackingServiceProvider
@@ -240,15 +318,15 @@ void main() {
 
       await tester.tap(find.text('Orders'));
       await tester.pumpAndSettle();
-      expect(find.text('My Trips'), findsNWidgets(2));
+      expect(find.text('My Trips'), findsOneWidget);
 
       await tester.tap(find.text('Earnings'));
       await tester.pumpAndSettle();
-      expect(find.text('Earnings & Payouts'), findsNWidgets(2));
+      expect(find.text('Earnings & Payouts'), findsOneWidget);
 
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      expect(find.text('Rider Profile'), findsNWidgets(2));
+      expect(find.text('Rider Profile'), findsOneWidget);
 
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
@@ -509,6 +587,203 @@ void main() {
 
       expect(find.text('Head to Store • #MODAR-90421'), findsOneWidget);
       expect(find.text('Resume'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Phase 4 — Active Delivery, Orders, Earnings & Profile Tests', () {
+    testWidgets(
+        'Rider completes end-to-end COD delivery workflow from Store to Customer',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 920 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryInitialRouteProvider
+                .overrideWithValue(RoutePaths.dashboard),
+            deliveryStorageServiceProvider
+                .overrideWithValue(_StubDeliveryStorageService()),
+            deliveryDashboardRepositoryProvider
+                .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
+            locationTrackingServiceProvider
+                .overrideWithValue(const _StubLocationTrackingService()),
+            socketTrackingServiceProvider
+                .overrideWithValue(_StubSocketTrackingService()),
+          ],
+          child: const DeliveryApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Step 1: Go Online & Accept COD Order #MODAR-90421
+      await tester.tap(find.text('Go Online'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.ensureVisible(find.text('Accept Order'));
+      await tester.tap(find.text('Accept Order'));
+      await tester.pumpAndSettle();
+
+      // Step 2: Arrived at Store
+      expect(find.text('Active Delivery'), findsOneWidget);
+      await tester.ensureVisible(find.text('Arrived at Store'));
+      await tester.tap(find.text('Arrived at Store'));
+      await tester.pumpAndSettle();
+
+      // Step 3: Verify items checklist & Start Out for Delivery
+      await tester.ensureVisible(find.text('Essential Hoodie – Beige'));
+      await tester.tap(find.text('Essential Hoodie – Beige'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Start Out for Delivery'));
+      await tester.tap(find.text('Start Out for Delivery'));
+      await tester.pumpAndSettle();
+
+      // Step 4: Confirm COD cash collection + Delivery OTP 4829 + Complete
+      expect(find.text('Collect Cash: ₹1199'), findsOneWidget);
+      await tester.ensureVisible(
+        find.text('I have collected ₹1199 cash from customer'),
+      );
+      await tester.tap(
+        find.text('I have collected ₹1199 cash from customer'),
+      );
+      await tester.pump();
+
+      await tester.ensureVisible(find.byType(TextFormField));
+      await tester.enterText(find.byType(TextFormField), '4829');
+      await tester.pump();
+      // Drain any transient duty SnackBar and scroll CTA clear of bottom inset.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -350),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Complete Delivery'));
+      await tester.tap(find.text('Complete Delivery'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delivery Completed!'), findsOneWidget);
+      await tester.tap(find.text('Back to Duty Home'));
+      await tester.pumpAndSettle();
+
+      // Earnings & trip stats credited cleanly; mini-banner cleared
+      expect(find.text('₹720'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('Resume'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Orders History, Trip Details, Earnings Withdraw, Notifications & Profile work cleanly',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 920 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryInitialRouteProvider
+                .overrideWithValue(RoutePaths.dashboard),
+            deliveryStorageServiceProvider
+                .overrideWithValue(_StubDeliveryStorageService()),
+            deliveryAuthRepositoryProvider.overrideWithValue(
+              _FakeDeliveryAuthRepository(
+                initialProfile: const RiderProfile(
+                  id: 'rider_1',
+                  name: 'Saif Rider',
+                  phone: '9876543210',
+                  cityZone: 'Ranchi',
+                  vehicleType: RiderVehicleType.bike,
+                  vehicleNumber: 'JH 01 AB 4821',
+                  kycStatus: RiderKycStatus.verified,
+                ),
+              ),
+            ),
+            deliveryDashboardRepositoryProvider
+                .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
+            locationTrackingServiceProvider
+                .overrideWithValue(const _StubLocationTrackingService()),
+            socketTrackingServiceProvider
+                .overrideWithValue(_StubSocketTrackingService()),
+          ],
+          child: const DeliveryApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Notifications screen from top bell icon
+      await tester.tap(find.byIcon(Icons.notifications_none_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      await tester.tap(find.text('Mark all read'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      // 2. Orders History tabs & Trip Details
+      await tester.tap(find.text('Orders'));
+      await tester.pumpAndSettle();
+      expect(find.text('Active (0)'), findsOneWidget);
+      expect(find.text('Completed (2)'), findsOneWidget);
+      await tester.tap(find.text('Completed (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('#MODAR-90388'), findsOneWidget);
+      await tester.tap(find.text('#MODAR-90388'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trip Details'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      // 3. Earnings & Withdrawal Sheet
+      await tester.tap(find.text('Earnings'));
+      await tester.pumpAndSettle();
+      expect(find.text('₹1480'), findsOneWidget);
+      await tester.tap(find.text('Withdraw'));
+      await tester.pumpAndSettle();
+      expect(find.text('Withdraw Payout'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), '500');
+      await tester.pump();
+      await tester.tap(find.text('Confirm Withdrawal'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('₹980'), findsOneWidget);
+
+      // 4. Profile -> Vehicle & KYC, Rider Support & SOS, Log Out confirmation
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vehicle & KYC Documents'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vehicle & KYC'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Rider Support & SOS'));
+      await tester.tap(find.text('Rider Support & SOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rider Support & SOS'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Log Out'));
+      await tester.tap(find.text('Log Out'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Are you sure you want to log out from ModaRappid Delivery Partner?'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });
