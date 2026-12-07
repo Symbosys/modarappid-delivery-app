@@ -13,6 +13,7 @@ import '../../../dashboard/data/models/delivery_order_models.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
 import '../../../earnings/presentation/providers/delivery_earnings_provider.dart';
 import '../../../orders/presentation/providers/delivery_orders_provider.dart';
+import '../widgets/delivery_route_map_card.dart';
 
 /// Step-by-step live order execution screen from Store Pickup to Customer Drop.
 class ActiveDeliveryScreen extends ConsumerStatefulWidget {
@@ -509,34 +510,21 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.subtleBackground,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.lavenderBorder),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.map_outlined,
-                    size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _lastPingLabel ??
-                        'Route ready (${targetLat.toStringAsFixed(3)}, ${targetLng.toStringAsFixed(3)})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+          DeliveryRouteMapCard(
+            storeName: order.storeName,
+            dropArea: order.dropArea,
+            distanceKm: distanceKm,
+            estimatedMinutes: order.estimatedMinutes,
+            isDropPhase: isDropPhase,
+            targetLatitude: targetLat,
+            targetLongitude: targetLng,
+            lastPingLabel: _lastPingLabel,
+            onOpenMaps: () => ref
+                .read(locationTrackingServiceProvider)
+                .openMapsNavigation(
+                  latitude: targetLat,
+                  longitude: targetLng,
                 ),
-              ],
-            ),
           ),
           const SizedBox(height: 12),
           Row(

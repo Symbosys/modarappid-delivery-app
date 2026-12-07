@@ -9,6 +9,7 @@ import 'package:delivery_app/app/router/app_router.dart';
 import 'package:delivery_app/app/router/route_names.dart';
 import 'package:delivery_app/core/constants/delivery_api_constants.dart';
 import 'package:delivery_app/core/network/delivery_dio_client.dart';
+import 'package:delivery_app/core/providers/connectivity_provider.dart';
 import 'package:delivery_app/core/providers/delivery_core_providers.dart';
 import 'package:delivery_app/core/services/delivery_storage_service.dart';
 import 'package:delivery_app/core/services/location_tracking_service.dart';
@@ -24,6 +25,8 @@ import 'package:delivery_app/features/earnings/data/delivery_earnings_repository
 import 'package:delivery_app/features/earnings/presentation/providers/delivery_earnings_provider.dart';
 import 'package:delivery_app/features/orders/data/delivery_orders_repository.dart';
 import 'package:delivery_app/features/orders/presentation/providers/delivery_orders_provider.dart';
+import 'package:delivery_app/features/profile/data/delivery_profile_repository.dart';
+import 'package:delivery_app/features/profile/presentation/providers/delivery_profile_provider.dart';
 
 class _StubDeliveryStorageService extends DeliveryStorageService {
   bool _isOnline = false;
@@ -189,6 +192,55 @@ class _FakeDeliveryEarningsRepository extends DeliveryEarningsRepository {
     required double amount,
     required String methodLabel,
   }) async {}
+}
+
+class _FakeDeliveryProfileRepository extends DeliveryProfileRepository {
+  _FakeDeliveryProfileRepository()
+      : super(
+          dioClient: DeliveryDioClient(
+            storageService: DeliveryStorageService(),
+          ),
+          storageService: DeliveryStorageService(),
+        );
+
+  RiderProfile? _stored;
+
+  @override
+  Future<RiderProfile> fetchProfile(RiderProfile fallback) async {
+    return _stored ?? fallback;
+  }
+
+  @override
+  Future<RiderProfile> updateProfileDetails({
+    required RiderProfile current,
+    String? cityZone,
+    String? upiId,
+    String? bankAccountNumber,
+    String? ifscCode,
+  }) async {
+    _stored = current.copyWith(
+      cityZone: cityZone?.trim().isNotEmpty == true
+          ? cityZone!.trim()
+          : current.cityZone,
+      upiId: upiId?.trim().isNotEmpty == true ? upiId!.trim() : current.upiId,
+      bankAccountNumber: bankAccountNumber?.trim().isNotEmpty == true
+          ? bankAccountNumber!.trim()
+          : current.bankAccountNumber,
+      ifscCode: ifscCode?.trim().isNotEmpty == true
+          ? ifscCode!.trim().toUpperCase()
+          : current.ifscCode,
+    );
+    return _stored!;
+  }
+}
+
+class _FixedConnectivityNotifier extends ConnectivityNotifier {
+  _FixedConnectivityNotifier(bool initialOnline) : super() {
+    state = initialOnline;
+  }
+
+  @override
+  void startListening() {}
 }
 
 class _FakeDeliveryAuthRepository extends DeliveryAuthRepository {
@@ -785,6 +837,217 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Phase 5 — Connectivity, Profile Repository, Prepaid Flow & Responsive Tests', () {
+    testWidgets(
+        'Offline connectivity banner renders cleanly and Vehicle & KYC payout/zone updates persist',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 920 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryInitialRouteProvider
+                .overrideWithValue(RoutePaths.dashboard),
+            deliveryStorageServiceProvider
+                .overrideWithValue(_StubDeliveryStorageService()),
+            deliveryAuthRepositoryProvider.overrideWithValue(
+              _FakeDeliveryAuthRepository(
+                initialProfile: const RiderProfile(
+                  id: 'rider_1',
+                  name: 'Saif Rider',
+                  phone: '9876543210',
+                  cityZone: 'Ranchi',
+                  vehicleType: RiderVehicleType.bike,
+                  vehicleNumber: 'JH 01 AB 4821',
+                  upiId: 'saif@okicici',
+                  ifscCode: 'SBIN0001234',
+                  kycStatus: RiderKycStatus.verified,
+                ),
+              ),
+            ),
+            deliveryProfileRepositoryProvider
+                .overrideWithValue(_FakeDeliveryProfileRepository()),
+            deliveryDashboardRepositoryProvider
+                .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
+            isDeviceOnlineProvider
+                .overrideWith((_) => _FixedConnectivityNotifier(false)),
+            locationTrackingServiceProvider
+                .overrideWithValue(const _StubLocationTrackingService()),
+            socketTrackingServiceProvider
+                .overrideWithValue(_StubSocketTrackingService()),
+          ],
+          child: const DeliveryApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Offline connectivity banner displayed cleanly at top of shell
+      expect(
+        find.text('No Internet Connection — Waiting to reconnect'),
+        findsOneWidget,
+      );
+
+      // Navigate Profile -> Vehicle & KYC -> Edit Zone & Payout
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vehicle & KYC Documents'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Edit Zone & Payout'));
+      await tester.tap(find.text('Edit Zone & Payout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update Zone & Payout Details'), findsOneWidget);
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Doranda, Ranchi');
+      await tester.enterText(fields.at(1), 'saif@upi');
+      await tester.pump();
+
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Doranda, Ranchi'), findsOneWidget);
+      expect(find.text('saif@upi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Rider accepts Prepaid order from Ready-for-Pickup queue and completes without COD check',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 920 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryInitialRouteProvider
+                .overrideWithValue(RoutePaths.dashboard),
+            deliveryStorageServiceProvider
+                .overrideWithValue(_StubDeliveryStorageService()),
+            deliveryDashboardRepositoryProvider
+                .overrideWithValue(_FakeDeliveryDashboardRepository()),
+            deliveryOrdersRepositoryProvider
+                .overrideWithValue(_FakeDeliveryOrdersRepository()),
+            deliveryEarningsRepositoryProvider
+                .overrideWithValue(_FakeDeliveryEarningsRepository()),
+            locationTrackingServiceProvider
+                .overrideWithValue(const _StubLocationTrackingService()),
+            socketTrackingServiceProvider
+                .overrideWithValue(_StubSocketTrackingService()),
+          ],
+          child: const DeliveryApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Go Online and dismiss incoming popup by rejecting it, then accept Prepaid #MODAR-90425 from queue
+      await tester.tap(find.text('Go Online'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.ensureVisible(find.text('Reject'));
+      await tester.tap(find.text('Reject'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Urban Wear Studio'), findsOneWidget);
+      await tester.ensureVisible(find.text('Accept').first);
+      await tester.tap(find.text('Accept').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('DROP LEG'), findsNothing);
+      expect(find.text('PICKUP LEG'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Arrived at Store'));
+      await tester.tap(find.text('Arrived at Store'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Classic Sneakers – Black/White'));
+      await tester.tap(find.text('Classic Sneakers – Black/White'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Start Out for Delivery'));
+      await tester.tap(find.text('Start Out for Delivery'));
+      await tester.pumpAndSettle();
+
+      // Prepaid order skips COD Collect Cash banner cleanly
+      expect(find.textContaining('Collect Cash'), findsNothing);
+      expect(find.text('DROP LEG'), findsOneWidget);
+
+      await tester.ensureVisible(find.byType(TextFormField));
+      await tester.enterText(find.byType(TextFormField), '7193');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -350),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Complete Delivery'));
+      await tester.tap(find.text('Complete Delivery'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delivery Completed!'), findsOneWidget);
+      await tester.tap(find.text('Back to Duty Home'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹725'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Zero overflow across Compact (360px), Regular (390px) and Tablet (768px) viewports',
+        (WidgetTester tester) async {
+      final sizes = <Size>[
+        const Size(360 * 2, 720 * 2),
+        const Size(390 * 2, 844 * 2),
+        const Size(768 * 2, 1024 * 2),
+      ];
+
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 2.0;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              deliveryInitialRouteProvider
+                  .overrideWithValue(RoutePaths.dashboard),
+              deliveryStorageServiceProvider
+                  .overrideWithValue(_StubDeliveryStorageService()),
+              deliveryDashboardRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryDashboardRepository()),
+              deliveryOrdersRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryOrdersRepository()),
+              deliveryEarningsRepositoryProvider
+                  .overrideWithValue(_FakeDeliveryEarningsRepository()),
+              locationTrackingServiceProvider
+                  .overrideWithValue(const _StubLocationTrackingService()),
+              socketTrackingServiceProvider
+                  .overrideWithValue(_StubSocketTrackingService()),
+            ],
+            child: const DeliveryApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final tab in ['Orders', 'Earnings', 'Profile', 'Home']) {
+          await tester.tap(find.text(tab));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      }
+
+      tester.view.resetPhysicalSize();
     });
   });
 }

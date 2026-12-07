@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/providers/connectivity_provider.dart';
 import '../../../dashboard/data/models/delivery_order_models.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
 
-/// Main 4-tab bottom navigation shell with a floating Active Delivery mini-banner.
-class DeliveryMainShell extends ConsumerWidget {
+/// Main 4-tab bottom navigation shell with offline banner & active delivery mini-banner.
+class DeliveryMainShell extends ConsumerStatefulWidget {
   const DeliveryMainShell({
     super.key,
     required this.navigationShell,
@@ -17,13 +18,62 @@ class DeliveryMainShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DeliveryMainShell> createState() => _DeliveryMainShellState();
+}
+
+class _DeliveryMainShellState extends ConsumerState<DeliveryMainShell> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(isDeviceOnlineProvider.notifier).startListening();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final activeOrder = ref.watch(
       deliveryDashboardProvider.select((state) => state.activeOrder),
     );
+    final isDeviceOnline = ref.watch(isDeviceOnlineProvider);
 
     return Scaffold(
-      body: navigationShell,
+      body: Column(
+        children: [
+          if (!isDeviceOnline)
+            Container(
+              width: double.infinity,
+              color: AppColors.danger,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: const SafeArea(
+                bottom: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.wifi_off_rounded, size: 15, color: Colors.white),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'No Internet Connection — Waiting to reconnect',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(child: widget.navigationShell),
+        ],
+      ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -44,29 +94,29 @@ class DeliveryMainShell extends ConsumerWidget {
                       label: 'Home',
                       icon: Icons.home_outlined,
                       activeIcon: Icons.home_rounded,
-                      isActive: navigationShell.currentIndex == 0,
-                      onTap: () => navigationShell.goBranch(0),
+                      isActive: widget.navigationShell.currentIndex == 0,
+                      onTap: () => widget.navigationShell.goBranch(0),
                     ),
                     _NavItem(
                       label: 'Orders',
                       icon: Icons.inventory_2_outlined,
                       activeIcon: Icons.inventory_2_rounded,
-                      isActive: navigationShell.currentIndex == 1,
-                      onTap: () => navigationShell.goBranch(1),
+                      isActive: widget.navigationShell.currentIndex == 1,
+                      onTap: () => widget.navigationShell.goBranch(1),
                     ),
                     _NavItem(
                       label: 'Earnings',
                       icon: Icons.account_balance_wallet_outlined,
                       activeIcon: Icons.account_balance_wallet_rounded,
-                      isActive: navigationShell.currentIndex == 2,
-                      onTap: () => navigationShell.goBranch(2),
+                      isActive: widget.navigationShell.currentIndex == 2,
+                      onTap: () => widget.navigationShell.goBranch(2),
                     ),
                     _NavItem(
                       label: 'Profile',
                       icon: Icons.person_outline_rounded,
                       activeIcon: Icons.person_rounded,
-                      isActive: navigationShell.currentIndex == 3,
-                      onTap: () => navigationShell.goBranch(3),
+                      isActive: widget.navigationShell.currentIndex == 3,
+                      onTap: () => widget.navigationShell.goBranch(3),
                     ),
                   ],
                 ),

@@ -186,6 +186,14 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
     return approved;
   }
 
+  void applyExternalProfile(RiderProfile profile) {
+    if (!mounted) return;
+    state = state.copyWith(
+      isAuthenticated: true,
+      profile: profile,
+    );
+  }
+
   Future<void> logout() async {
     await _repo.logout();
     if (!mounted) return;
