@@ -190,20 +190,29 @@ class _SpeedBagMarkPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Compact horizontal brand lockup used in Dashboard & Onboarding headers:
-/// slanted speed-bag icon + italic `ModaRappid` + `Delivery Partner` gradient pill.
+/// Compact horizontal brand lockup used in Dashboard, Orders & Onboarding headers:
+/// slanted speed-bag or scooter-rider mark + italic `ModaRappid` + `Delivery Partner` pill.
 class ModaCompactPartnerBrand extends StatelessWidget {
-  const ModaCompactPartnerBrand({super.key});
+  const ModaCompactPartnerBrand({
+    super.key,
+    this.useScooterMark = false,
+  });
+
+  final bool useScooterMark;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(
+        SizedBox(
           width: 48,
           height: 36,
-          child: CustomPaint(painter: _SpeedBagMarkPainter()),
+          child: CustomPaint(
+            painter: useScooterMark
+                ? const _MiniScooterRiderPainter()
+                : const _SpeedBagMarkPainter(),
+          ),
         ),
         const SizedBox(width: 6),
         Column(
@@ -247,4 +256,129 @@ class ModaCompactPartnerBrand extends StatelessWidget {
       ],
     );
   }
+}
+
+class _MiniScooterRiderPainter extends CustomPainter {
+  const _MiniScooterRiderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Speed lines trailing behind scooter
+    final streakPaint = Paint()
+      ..color = const Color(0xFFB388FF)
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.9;
+    canvas.drawLine(
+      Offset(w * 0.04, h * 0.42),
+      Offset(w * 0.25, h * 0.42),
+      streakPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.01, h * 0.56),
+      Offset(w * 0.23, h * 0.56),
+      streakPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.07, h * 0.70),
+      Offset(w * 0.25, h * 0.70),
+      streakPaint,
+    );
+
+    // Wheels
+    final wheelPaint = Paint()..color = const Color(0xFF2D1B4E);
+    final rimPaint = Paint()..color = const Color(0xFFDDD6FE);
+    canvas.drawCircle(Offset(w * 0.39, h * 0.80), 4.6, wheelPaint);
+    canvas.drawCircle(Offset(w * 0.39, h * 0.80), 2.1, rimPaint);
+    canvas.drawCircle(Offset(w * 0.81, h * 0.80), 4.6, wheelPaint);
+    canvas.drawCircle(Offset(w * 0.81, h * 0.80), 2.1, rimPaint);
+
+    // Scooter chassis
+    final scooterPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF9333EA), Color(0xFF6D28D9)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Rect.fromLTWH(w * 0.28, h * 0.42, w * 0.62, h * 0.42));
+
+    final bodyPath = Path()
+      ..moveTo(w * 0.31, h * 0.72)
+      ..quadraticBezierTo(w * 0.34, h * 0.58, w * 0.49, h * 0.60)
+      ..lineTo(w * 0.66, h * 0.66)
+      ..lineTo(w * 0.70, h * 0.44)
+      ..lineTo(w * 0.76, h * 0.44)
+      ..lineTo(w * 0.83, h * 0.74)
+      ..lineTo(w * 0.67, h * 0.78)
+      ..lineTo(w * 0.45, h * 0.78)
+      ..close();
+    canvas.drawPath(bodyPath, scooterPaint);
+
+    // Delivery box at back
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.27, h * 0.41, w * 0.17, h * 0.18),
+        const Radius.circular(3),
+      ),
+      Paint()..color = const Color(0xFF7C3AED),
+    );
+
+    // Handlebar
+    canvas.drawLine(
+      Offset(w * 0.70, h * 0.41),
+      Offset(w * 0.77, h * 0.39),
+      Paint()
+        ..color = const Color(0xFF5B21B6)
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Rider torso & arm
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.50, h * 0.32, w * 0.13, h * 0.24),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFF7E22CE),
+    );
+    canvas.drawLine(
+      Offset(w * 0.58, h * 0.40),
+      Offset(w * 0.71, h * 0.43),
+      Paint()
+        ..color = const Color(0xFF9333EA)
+        ..strokeWidth = 3.0
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Rider legs
+    canvas.drawLine(
+      Offset(w * 0.56, h * 0.54),
+      Offset(w * 0.64, h * 0.71),
+      Paint()
+        ..color = const Color(0xFF1F1638)
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Rider helmet
+    canvas.drawCircle(
+      Offset(w * 0.58, h * 0.21),
+      5.2,
+      Paint()..color = const Color(0xFF7C3AED),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(w * 0.59, h * 0.22), radius: 3.6),
+      -0.3,
+      1.6,
+      false,
+      Paint()
+        ..color = const Color(0xFFF3E8FF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

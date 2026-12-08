@@ -88,7 +88,7 @@ class DeliveryEarningsRepository {
           todayTrips: (payload['todayTrips'] as num?)?.toInt() ?? 0,
           weekTrips: (payload['weekTrips'] as num?)?.toInt() ?? 0,
           monthTrips: (payload['monthTrips'] as num?)?.toInt() ?? 0,
-          dailyBars: const [420, 580, 610, 490, 720, 860, 640],
+          dailyBars: const [1240, 1680, 1420, 2010, 1760, 1620, 1810],
           transactions: rawTxns
               .whereType<Map<String, dynamic>>()
               .map(PayoutTransaction.fromJson)
@@ -100,14 +100,14 @@ class DeliveryEarningsRepository {
     }
 
     return const EarningsSnapshot(
-      walletBalance: 1480,
-      todayEarnings: 640,
-      weekEarnings: 4320,
-      monthEarnings: 16850,
-      todayTrips: 8,
-      weekTrips: 52,
-      monthTrips: 214,
-      dailyBars: [420, 580, 610, 490, 720, 860, 640],
+      walletBalance: 3540,
+      todayEarnings: 1810,
+      weekEarnings: 12540,
+      monthEarnings: 42680,
+      todayTrips: 14,
+      weekTrips: 124,
+      monthTrips: 486,
+      dailyBars: [1240, 1680, 1420, 2010, 1760, 1620, 1810],
       transactions: [
         PayoutTransaction(
           id: 'txn_1',

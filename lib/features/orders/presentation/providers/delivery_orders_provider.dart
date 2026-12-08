@@ -24,6 +24,10 @@ class DeliveryOrdersState {
   final List<DeliveryOrderTask> historyOrders;
   final String? errorMessage;
 
+  List<DeliveryOrderTask> get upcomingOrders => historyOrders
+      .where((o) => o.stage == DeliveryOrderStage.readyForPickup)
+      .toList();
+
   List<DeliveryOrderTask> get completedOrders => historyOrders
       .where((o) => o.stage == DeliveryOrderStage.delivered)
       .toList();
@@ -122,8 +126,12 @@ class DeliveryOrdersNotifier extends StateNotifier<DeliveryOrdersState> {
   }
 
   DeliveryOrderTask? findById(String orderId) {
-    final active = _ref.read(deliveryDashboardProvider).activeOrder;
+    final dashState = _ref.read(deliveryDashboardProvider);
+    final active = dashState.activeOrder;
     if (active != null && active.orderId == orderId) return active;
+    for (final order in dashState.availableOrders) {
+      if (order.orderId == orderId) return order;
+    }
     for (final order in state.historyOrders) {
       if (order.orderId == orderId) return order;
     }

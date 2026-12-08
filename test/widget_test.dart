@@ -380,15 +380,15 @@ void main() {
 
       await tester.tap(find.text('Orders'));
       await tester.pumpAndSettle();
-      expect(find.text('My Trips'), findsOneWidget);
+      expect(find.text('My Orders'), findsOneWidget);
 
       await tester.tap(find.text('Earnings'));
       await tester.pumpAndSettle();
-      expect(find.text('Earnings & Payouts'), findsOneWidget);
+      expect(find.text('My Earnings'), findsOneWidget);
 
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      expect(find.text('Rider Profile'), findsOneWidget);
+      expect(find.text('My Profile'), findsOneWidget);
 
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
@@ -1014,9 +1014,10 @@ void main() {
       // 2. Orders History tabs & Trip Details
       await tester.tap(find.text('Orders'));
       await tester.pumpAndSettle();
-      expect(find.text('Active (0)'), findsOneWidget);
-      expect(find.text('Completed (2)'), findsOneWidget);
-      await tester.tap(find.text('Completed (2)'));
+      expect(find.text('My Orders'), findsOneWidget);
+      expect(find.text('Active (2)'), findsOneWidget);
+      expect(find.text('Upcoming (1)'), findsOneWidget);
+      await tester.tap(find.text('Completed'));
       await tester.pumpAndSettle();
       expect(find.text('#MODAR-90388'), findsOneWidget);
       await tester.tap(find.text('#MODAR-90388'));
@@ -1028,8 +1029,11 @@ void main() {
       // 3. Earnings & Withdrawal Sheet
       await tester.tap(find.text('Earnings'));
       await tester.pumpAndSettle();
-      expect(find.text('₹1480'), findsOneWidget);
-      await tester.tap(find.text('Withdraw'));
+      expect(find.text('My Earnings'), findsOneWidget);
+      expect(find.text('Earnings Overview'), findsOneWidget);
+      expect(find.text('₹1,480'), findsOneWidget);
+      await tester.ensureVisible(find.text('Withdraw to Bank'));
+      await tester.tap(find.text('Withdraw to Bank'));
       await tester.pumpAndSettle();
       expect(find.text('Withdraw Payout'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField), '500');
@@ -1039,24 +1043,25 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(find.text('₹980'), findsOneWidget);
 
-      // 4. Profile -> Vehicle & KYC, Rider Support & SOS, Log Out confirmation
+      // 4. Profile -> Documents & Verification, Help & Support, Logout confirmation
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Vehicle & KYC Documents'));
+      expect(find.text('My Profile'), findsOneWidget);
+      await tester.tap(find.text('Documents & Verification'));
       await tester.pumpAndSettle();
       expect(find.text('Vehicle & KYC'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Rider Support & SOS'));
-      await tester.tap(find.text('Rider Support & SOS'));
+      await tester.ensureVisible(find.text('Help & Support'));
+      await tester.tap(find.text('Help & Support'));
       await tester.pumpAndSettle();
       expect(find.text('Rider Support & SOS'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Log Out'));
-      await tester.tap(find.text('Log Out'));
+      await tester.ensureVisible(find.text('Logout'));
+      await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
       expect(
         find.text('Are you sure you want to log out from ModaRappid Delivery Partner?'),
@@ -1122,10 +1127,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Navigate Profile -> Vehicle & KYC -> Edit Zone & Payout
+      // Navigate Profile -> Documents & Verification -> Edit Zone & Payout
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Vehicle & KYC Documents'));
+      await tester.tap(find.text('Documents & Verification'));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Edit Zone & Payout'));
@@ -1341,8 +1346,8 @@ void main() {
       // Navigate to Profile, open Log Out dialog and confirm logout cleanly
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Log Out'));
-      await tester.tap(find.text('Log Out'));
+      await tester.ensureVisible(find.text('Logout'));
+      await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Log Out'));

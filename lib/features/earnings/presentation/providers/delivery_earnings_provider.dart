@@ -14,7 +14,7 @@ class DeliveryEarningsState {
   const DeliveryEarningsState({
     this.isLoading = false,
     this.isWithdrawing = false,
-    this.selectedPeriod = EarningsPeriod.today,
+    this.selectedPeriod = EarningsPeriod.week,
     this.walletBalance = 1480,
     this.todayEarnings = 640,
     this.weekEarnings = 4320,
@@ -22,7 +22,7 @@ class DeliveryEarningsState {
     this.todayTrips = 8,
     this.weekTrips = 52,
     this.monthTrips = 214,
-    this.dailyBars = const [420, 580, 610, 490, 720, 860, 640],
+    this.dailyBars = const [1240, 1680, 1420, 2010, 1760, 1620, 1810],
     this.transactions = const [],
     this.errorMessage,
   });
