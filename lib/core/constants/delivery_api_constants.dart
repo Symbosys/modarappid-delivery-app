@@ -37,6 +37,9 @@ class DeliveryApiConstants {
   static const Duration receiveTimeout = Duration(seconds: 20);
   static const Duration sendTimeout = Duration(seconds: 30);
 
+  // Health & Diagnostics
+  static const String health = '/delivery/health';
+
   // Auth & Session
   static const String requestOtp = '/delivery/auth/request-otp';
   static const String verifyOtp = '/delivery/auth/verify-otp';
