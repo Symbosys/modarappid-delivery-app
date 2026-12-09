@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/widgets/moda_brand_header.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 
 /// Step 2 of Rider Onboarding: KYC Documents & Payout Bank/UPI Details.
@@ -31,6 +35,9 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
   String _dlImagePath = '';
   String _rcImagePath = '';
   String _idImagePath = '';
+  Uint8List? _dlBytes;
+  Uint8List? _rcBytes;
+  Uint8List? _idBytes;
 
   @override
   void initState() {
@@ -61,7 +68,63 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDocPhoto(String docLabel, ValueChanged<String> onPicked) async {
+  Future<void> _pickFromSource(
+    ImageSource source, {
+    required String fallbackName,
+    required String field,
+    required void Function(Uint8List? bytes, String path) onPicked,
+  }) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isNotEmpty) {
+        onPicked(bytes, '');
+      }
+      final uploaded = await ref
+          .read(riderAuthProvider.notifier)
+          .uploadPickedFile(
+            file,
+            fallbackName: fallbackName,
+            folder: 'kyc',
+            field: field,
+          );
+      if (mounted) {
+        onPicked(bytes.isNotEmpty ? bytes : null, uploaded);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Document photo uploaded successfully'),
+              backgroundColor: AppColors.online,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    } on DeliveryApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) onPicked(null, fallbackName);
+    }
+  }
+
+  Future<void> _pickDocPhoto(
+    String docLabel, {
+    required String field,
+    required void Function(Uint8List? bytes, String path) onPicked,
+  }) async {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -89,56 +152,28 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                 leading: const Icon(Icons.camera_alt_outlined,
                     color: AppColors.primary),
                 title: const Text('Take Photo'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file = await _picker.pickImage(
-                      source: ImageSource.camera,
-                      imageQuality: 85,
-                    );
-                    if (file != null) {
-                      final uploaded = await ref
-                          .read(riderAuthProvider.notifier)
-                          .uploadPickedFile(
-                            file,
-                            fallbackName: '${docLabel.toLowerCase()}_cam.jpg',
-                            folder: 'kyc',
-                          );
-                      if (mounted) {
-                        onPicked(uploaded);
-                      }
-                    }
-                  } catch (_) {
-                    if (mounted) onPicked('${docLabel.toLowerCase()}_cam.jpg');
-                  }
+                  _pickFromSource(
+                    ImageSource.camera,
+                    fallbackName: '${docLabel.toLowerCase()}_cam.jpg',
+                    field: field,
+                    onPicked: onPicked,
+                  );
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined,
                     color: AppColors.primary),
                 title: const Text('Choose from Gallery'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file = await _picker.pickImage(
-                      source: ImageSource.gallery,
-                      imageQuality: 85,
-                    );
-                    if (file != null) {
-                      final uploaded = await ref
-                          .read(riderAuthProvider.notifier)
-                          .uploadPickedFile(
-                            file,
-                            fallbackName: '${docLabel.toLowerCase()}_doc.jpg',
-                            folder: 'kyc',
-                          );
-                      if (mounted) {
-                        onPicked(uploaded);
-                      }
-                    }
-                  } catch (_) {
-                    if (mounted) onPicked('${docLabel.toLowerCase()}_doc.jpg');
-                  }
+                  _pickFromSource(
+                    ImageSource.gallery,
+                    fallbackName: '${docLabel.toLowerCase()}_doc.jpg',
+                    field: field,
+                    onPicked: onPicked,
+                  );
                 },
               ),
             ],
@@ -240,9 +275,14 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                       hint: 'e.g. JH0120210045123',
                       controller: _dlController,
                       uploadedName: _dlImagePath,
+                      previewBytes: _dlBytes,
                       onUploadTap: () => _pickDocPhoto(
                         'Driving License',
-                        (name) => setState(() => _dlImagePath = name),
+                        field: 'dl_front',
+                        onPicked: (bytes, path) => setState(() {
+                          if (bytes != null) _dlBytes = bytes;
+                          if (path.isNotEmpty) _dlImagePath = path;
+                        }),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -251,9 +291,14 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                       hint: 'e.g. RCJH01AB1234',
                       controller: _rcController,
                       uploadedName: _rcImagePath,
+                      previewBytes: _rcBytes,
                       onUploadTap: () => _pickDocPhoto(
                         'Vehicle RC',
-                        (name) => setState(() => _rcImagePath = name),
+                        field: 'rc',
+                        onPicked: (bytes, path) => setState(() {
+                          if (bytes != null) _rcBytes = bytes;
+                          if (path.isNotEmpty) _rcImagePath = path;
+                        }),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -262,9 +307,14 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                       hint: 'Enter 12-digit Aadhaar or 10-char PAN',
                       controller: _idProofController,
                       uploadedName: _idImagePath,
+                      previewBytes: _idBytes,
                       onUploadTap: () => _pickDocPhoto(
                         'Aadhaar / PAN',
-                        (name) => setState(() => _idImagePath = name),
+                        field: 'id',
+                        onPicked: (bytes, path) => setState(() {
+                          if (bytes != null) _idBytes = bytes;
+                          if (path.isNotEmpty) _idImagePath = path;
+                        }),
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -355,8 +405,10 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
     required TextEditingController controller,
     required String uploadedName,
     required VoidCallback onUploadTap,
+    Uint8List? previewBytes,
   }) {
-    final hasFile = uploadedName.trim().isNotEmpty;
+    final hasFile = uploadedName.trim().isNotEmpty || previewBytes != null;
+    final cleanFileName = formatUploadedFileName(uploadedName);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -405,17 +457,31 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    hasFile
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.upload_file_rounded,
-                    size: 18,
-                    color: hasFile ? AppColors.online : AppColors.primary,
-                  ),
+                  if (hasFile)
+                    UploadedPhotoThumbnail(
+                      bytes: previewBytes,
+                      imagePath: uploadedName,
+                      width: 32,
+                      height: 32,
+                      borderRadius: 6,
+                      fallback: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 18,
+                        color: AppColors.online,
+                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.upload_file_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      hasFile ? 'Attached: $uploadedName' : 'Upload Photo',
+                      hasFile
+                          ? 'Attached: ${cleanFileName.isNotEmpty ? cleanFileName : 'Photo Uploaded'}'
+                          : 'Upload Photo',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

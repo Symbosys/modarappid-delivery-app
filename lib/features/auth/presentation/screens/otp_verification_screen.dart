@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +35,32 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   void initState() {
     super.initState();
     _startCountdown();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final devOtp = ref.read(riderAuthProvider).devOtp;
+      if (devOtp != null && devOtp.isNotEmpty) {
+        _showOtpToast(devOtp);
+      }
+    });
+  }
+
+  void _showOtpToast(String? otp, {bool resent = false}) {
+    final trimmed = (otp ?? '').trim();
+    final message = trimmed.isNotEmpty
+        ? '${resent ? 'OTP resent! ' : ''}Your OTP is: $trimmed'
+        : (resent ? 'OTP resent successfully' : '');
+    if (message.isEmpty) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: AppColors.online,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 8),
+        ),
+      );
   }
 
   void _startCountdown() {
@@ -121,13 +148,19 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (!mounted) return;
     if (ok) {
       _startCountdown();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('OTP resent successfully'),
-          backgroundColor: AppColors.online,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showOtpToast(ref.read(riderAuthProvider).devOtp, resent: true);
+    } else {
+      final err =
+          ref.read(riderAuthProvider).errorMessage ?? 'Unable to resend OTP';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(err),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 
@@ -142,7 +175,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final availablePinRowWidth = constraints.maxWidth - 36;
+            if (constraints.maxWidth <= 0 || constraints.maxHeight <= 0) {
+              return const SizedBox.shrink();
+            }
+            final availablePinRowWidth = math.max(0.0, constraints.maxWidth - 36);
             final pinWidth =
                 ((availablePinRowWidth - 40) / 6).clamp(38.0, 48.0);
             final defaultPinTheme = PinTheme(

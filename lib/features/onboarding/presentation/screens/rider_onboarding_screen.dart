@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/network/delivery_dio_client.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../widgets/onboarding_step_scaffold.dart';
 
@@ -25,6 +29,8 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
   late final TextEditingController _emailController;
   String? _selectedZone;
   String _avatarPath = '';
+  Uint8List? _avatarBytes;
+  bool _isUploadingAvatar = false;
 
   static const List<String> _zones = <String>[
     'Ranchi',
@@ -40,7 +46,9 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
     final existing = ref.read(riderAuthProvider).profile;
     _nameController = TextEditingController(text: existing?.name ?? '');
     _emailController = TextEditingController(text: existing?.email ?? '');
-    _avatarPath = existing?.avatar ?? '';
+    _avatarPath = isUploadedImagePath(existing?.avatar)
+        ? existing!.avatar.trim()
+        : '';
     if (existing != null &&
         existing.name.trim().isNotEmpty &&
         _zones.contains(existing.cityZone)) {
@@ -62,6 +70,74 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
       return '+91 ${last10.substring(0, 5)} ${last10.substring(5)}';
     }
     return raw.trim().isNotEmpty ? raw : '+91 98765 43210';
+  }
+
+  Future<void> _pickFromSource(
+    ImageSource source, {
+    required String fallbackName,
+  }) async {
+    try {
+      final file = await _picker.pickImage(source: source);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        if (bytes.isNotEmpty) _avatarBytes = bytes;
+        _isUploadingAvatar = true;
+      });
+      final uploaded = await ref
+          .read(riderAuthProvider.notifier)
+          .uploadPickedFile(
+            file,
+            fallbackName: fallbackName,
+            folder: 'avatar',
+            field: 'avatar',
+          );
+      if (mounted) {
+        setState(() {
+          _avatarPath = uploaded;
+          _isUploadingAvatar = false;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Profile photo uploaded successfully'),
+              backgroundColor: AppColors.online,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    } on DeliveryApiException catch (e) {
+      if (mounted) {
+        setState(() => _isUploadingAvatar = false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(e.message),
+              backgroundColor: AppColors.danger,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _avatarPath = fallbackName;
+          _isUploadingAvatar = false;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Profile photo added'),
+              backgroundColor: AppColors.online,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    }
   }
 
   Future<void> _pickAvatar() async {
@@ -92,56 +168,24 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                 leading: const Icon(Icons.camera_alt_outlined,
                     color: AppColors.primary),
                 title: const Text('Take Selfie Photo'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file =
-                        await _picker.pickImage(source: ImageSource.camera);
-                    if (file != null) {
-                      final uploaded = await ref
-                          .read(riderAuthProvider.notifier)
-                          .uploadPickedFile(
-                            file,
-                            fallbackName: 'rider_selfie.jpg',
-                            folder: 'avatar',
-                          );
-                      if (mounted) {
-                        setState(() => _avatarPath = uploaded);
-                      }
-                    }
-                  } catch (_) {
-                    if (mounted) {
-                      setState(() => _avatarPath = 'rider_selfie.jpg');
-                    }
-                  }
+                  _pickFromSource(
+                    ImageSource.camera,
+                    fallbackName: 'rider_selfie.jpg',
+                  );
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined,
                     color: AppColors.primary),
                 title: const Text('Choose from Gallery'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file =
-                        await _picker.pickImage(source: ImageSource.gallery);
-                    if (file != null) {
-                      final uploaded = await ref
-                          .read(riderAuthProvider.notifier)
-                          .uploadPickedFile(
-                            file,
-                            fallbackName: 'rider_avatar.jpg',
-                            folder: 'avatar',
-                          );
-                      if (mounted) {
-                        setState(() => _avatarPath = uploaded);
-                      }
-                    }
-                  } catch (_) {
-                    if (mounted) {
-                      setState(() => _avatarPath = 'rider_avatar.jpg');
-                    }
-                  }
+                  _pickFromSource(
+                    ImageSource.gallery,
+                    fallbackName: 'rider_avatar.jpg',
+                  );
                 },
               ),
             ],
@@ -209,18 +253,31 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                         Container(
                           width: 92,
                           height: 92,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF0E8FD),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0E8FD),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: (_avatarPath.isNotEmpty ||
+                                      _avatarBytes != null)
+                                  ? AppColors.primary.withValues(alpha: 0.35)
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
                           ),
-                          child: Icon(
-                            _avatarPath.isNotEmpty
-                                ? Icons.check_circle_rounded
-                                : Icons.person_rounded,
-                            size: 56,
-                            color: _avatarPath.isNotEmpty
-                                ? AppColors.online
-                                : const Color(0xFF9C7CE8),
+                          child: UploadedPhotoThumbnail(
+                            bytes: _avatarBytes,
+                            imagePath: _avatarPath,
+                            width: 92,
+                            height: 92,
+                            isCircular: true,
+                            isUploading: _isUploadingAvatar,
+                            fallback: const Center(
+                              child: Icon(
+                                Icons.person_rounded,
+                                size: 56,
+                                color: Color(0xFF9C7CE8),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
@@ -249,16 +306,16 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _avatarPath.isNotEmpty
-                        ? 'Photo Added ($_avatarPath)'
-                        : 'Add Profile Photo',
-                    style: TextStyle(
+                    _isUploadingAvatar
+                        ? 'Uploading photo...'
+                        : (_avatarPath.isNotEmpty || _avatarBytes != null)
+                            ? 'Change Profile Photo'
+                            : 'Add Profile Photo',
+                    style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: _avatarPath.isNotEmpty
-                          ? AppColors.online
-                          : AppColors.textPrimary,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],

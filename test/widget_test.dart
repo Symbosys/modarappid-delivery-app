@@ -438,8 +438,27 @@ void main() {
 
   group('Phase 2 — Splash, OTP Auth & Onboarding/KYC Tests', () {
     testWidgets(
-        'SplashScreen renders ModaRappid Partner badge, illustration, headline and zero overflow across viewports',
+        'SplashScreen renders ModaRappid wordmark, subtitle, logo and zero overflow across viewports and 0x0 frame',
         (WidgetTester tester) async {
+      // Simulate Android's initial 0x0 surface frame before screen dimensions resolve
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deliveryAuthRepositoryProvider
+                .overrideWithValue(_FakeDeliveryAuthRepository()),
+          ],
+          child: const MaterialApp(
+            home: SizedBox(
+              width: 0,
+              height: 0,
+              child: SplashScreen(redirectDelay: Duration(hours: 1)),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
       final sizes = <Size>[
         const Size(360 * 2, 720 * 2),
         const Size(390 * 2, 844 * 2),
@@ -463,10 +482,9 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('ModaRappid'), findsNWidgets(2));
-        expect(find.text('Delivery Partner'), findsOneWidget);
-        expect(find.text('Deliver Fashion\nFaster with'), findsOneWidget);
-        expect(find.byType(Image), findsOneWidget);
+        expect(find.text('ModaRappid'), findsOneWidget);
+        expect(find.text('Fashion delivered in 30 minutes'), findsOneWidget);
+        expect(find.byType(CustomPaint), findsWidgets);
         expect(tester.takeException(), isNull);
       }
 
@@ -909,8 +927,11 @@ void main() {
       await tester.tap(find.text('Accept Order'));
       await tester.pumpAndSettle();
 
-      // Step 2: Arrived at Store
+      // Step 2: Enter Vendor Pickup OTP & Arrived at Store
       expect(find.text('Active Delivery'), findsOneWidget);
+      await tester.ensureVisible(find.byType(TextFormField));
+      await tester.enterText(find.byType(TextFormField), '1122');
+      await tester.pump();
       await tester.ensureVisible(find.text('Arrived at Store'));
       await tester.tap(find.text('Arrived at Store'));
       await tester.pumpAndSettle();
@@ -1199,6 +1220,9 @@ void main() {
       expect(find.text('DROP LEG'), findsNothing);
       expect(find.text('PICKUP LEG'), findsOneWidget);
 
+      await tester.ensureVisible(find.byType(TextFormField));
+      await tester.enterText(find.byType(TextFormField), '1122');
+      await tester.pump();
       await tester.ensureVisible(find.text('Arrived at Store'));
       await tester.tap(find.text('Arrived at Store'));
       await tester.pumpAndSettle();

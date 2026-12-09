@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/moda_speed_bag_mark.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/data/models/rider_auth_models.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
@@ -572,8 +573,12 @@ class ProfileScreen extends ConsumerWidget {
                           color: const Color(0xFFF3EEFF),
                           border: Border.all(color: Colors.white, width: 2.5),
                         ),
-                        child: const ClipOval(
-                          child: CustomPaint(
+                        child: UploadedPhotoThumbnail(
+                          imagePath: profile?.avatar ?? '',
+                          width: 70,
+                          height: 70,
+                          isCircular: true,
+                          fallback: const CustomPaint(
                             painter: _RiderAvatarPortraitPainter(),
                           ),
                         ),

@@ -64,7 +64,10 @@ class DeliveryOrdersRepository {
         DeliveryApiConstants.orderStatus(order.orderId),
         data: <String, dynamic>{
           'status': nextStage.apiValue,
-          if (otp != null && otp.isNotEmpty) 'deliveryOtp': otp,
+          if (otp != null && otp.isNotEmpty)
+            (nextStage == DeliveryOrderStage.pickedUp
+                ? 'pickupOtp'
+                : 'deliveryOtp'): otp,
           if (proofPhotoPath != null && proofPhotoPath.isNotEmpty)
             'proofPhotoPath': proofPhotoPath,
         },

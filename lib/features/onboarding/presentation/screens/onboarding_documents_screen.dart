@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/network/delivery_dio_client.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../widgets/onboarding_illustrations.dart';
 import '../widgets/onboarding_step_scaffold.dart';
@@ -23,6 +27,10 @@ class _OnboardingDocumentsScreenState
   final _picker = ImagePicker();
   String _dlFrontPath = '';
   String _dlBackPath = '';
+  Uint8List? _dlFrontBytes;
+  Uint8List? _dlBackBytes;
+  bool _uploadingFront = false;
+  bool _uploadingBack = false;
 
   @override
   void initState() {
@@ -32,11 +40,60 @@ class _OnboardingDocumentsScreenState
     _dlBackPath = existing?.dlBackImagePath ?? '';
   }
 
+  Future<void> _pickFromSource(
+    ImageSource source, {
+    required String fallbackName,
+    required String field,
+    required void Function(Uint8List? bytes, String path, bool uploading) onUpdate,
+  }) async {
+    try {
+      final file = await _picker.pickImage(source: source);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      onUpdate(bytes.isNotEmpty ? bytes : null, '', true);
+      final uploaded = await ref
+          .read(riderAuthProvider.notifier)
+          .uploadPickedFile(
+            file,
+            fallbackName: fallbackName,
+            folder: 'dl',
+            field: field,
+          );
+      if (mounted) {
+        onUpdate(bytes.isNotEmpty ? bytes : null, uploaded, false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Document photo uploaded successfully'),
+              backgroundColor: AppColors.online,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    } on DeliveryApiException catch (e) {
+      if (mounted) {
+        onUpdate(null, '', false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) onUpdate(null, fallbackName, false);
+    }
+  }
+
   Future<void> _pickPhoto(
     String sideLabel,
-    String fallbackName,
-    ValueChanged<String> onPicked,
-  ) async {
+    String fallbackName, {
+    required String field,
+    required void Function(Uint8List? bytes, String path, bool uploading) onUpdate,
+  }) async {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -64,48 +121,28 @@ class _OnboardingDocumentsScreenState
                 leading: const Icon(Icons.camera_alt_outlined,
                     color: AppColors.primary),
                 title: const Text('Take Photo with Camera'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file =
-                        await _picker.pickImage(source: ImageSource.camera);
-                    final uploaded = await ref
-                        .read(riderAuthProvider.notifier)
-                        .uploadPickedFile(
-                          file,
-                          fallbackName: fallbackName,
-                          folder: 'dl',
-                        );
-                    if (mounted) {
-                      onPicked(uploaded);
-                    }
-                  } catch (_) {
-                    if (mounted) onPicked(fallbackName);
-                  }
+                  _pickFromSource(
+                    ImageSource.camera,
+                    fallbackName: fallbackName,
+                    field: field,
+                    onUpdate: onUpdate,
+                  );
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined,
                     color: AppColors.primary),
                 title: const Text('Choose from Gallery'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(ctx);
-                  try {
-                    final file =
-                        await _picker.pickImage(source: ImageSource.gallery);
-                    final uploaded = await ref
-                        .read(riderAuthProvider.notifier)
-                        .uploadPickedFile(
-                          file,
-                          fallbackName: fallbackName,
-                          folder: 'dl',
-                        );
-                    if (mounted) {
-                      onPicked(uploaded);
-                    }
-                  } catch (_) {
-                    if (mounted) onPicked(fallbackName);
-                  }
+                  _pickFromSource(
+                    ImageSource.gallery,
+                    fallbackName: fallbackName,
+                    field: field,
+                    onUpdate: onUpdate,
+                  );
                 },
               ),
               ListTile(
@@ -114,7 +151,7 @@ class _OnboardingDocumentsScreenState
                 title: const Text('Use Sample Photo'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  onPicked(fallbackName);
+                  onUpdate(null, fallbackName, false);
                 },
               ),
             ],
@@ -187,10 +224,17 @@ class _OnboardingDocumentsScreenState
                   icon: Icons.badge_outlined,
                   title: 'Driving License\n(Front Side)',
                   uploadedName: _dlFrontPath,
+                  previewBytes: _dlFrontBytes,
+                  isUploading: _uploadingFront,
                   onTap: () => _pickPhoto(
                     'Driving License (Front Side)',
                     'dl_front.jpg',
-                    (name) => setState(() => _dlFrontPath = name),
+                    field: 'dl_front',
+                    onUpdate: (bytes, path, uploading) => setState(() {
+                      if (bytes != null) _dlFrontBytes = bytes;
+                      if (path.isNotEmpty) _dlFrontPath = path;
+                      _uploadingFront = uploading;
+                    }),
                   ),
                 ),
               ),
@@ -200,10 +244,17 @@ class _OnboardingDocumentsScreenState
                   icon: Icons.credit_card_outlined,
                   title: 'Driving License\n(Back Side)',
                   uploadedName: _dlBackPath,
+                  previewBytes: _dlBackBytes,
+                  isUploading: _uploadingBack,
                   onTap: () => _pickPhoto(
                     'Driving License (Back Side)',
                     'dl_back.jpg',
-                    (name) => setState(() => _dlBackPath = name),
+                    field: 'dl_back',
+                    onUpdate: (bytes, path, uploading) => setState(() {
+                      if (bytes != null) _dlBackBytes = bytes;
+                      if (path.isNotEmpty) _dlBackPath = path;
+                      _uploadingBack = uploading;
+                    }),
                   ),
                 ),
               ),
@@ -269,16 +320,22 @@ class _DocumentUploadCard extends StatelessWidget {
     required this.title,
     required this.uploadedName,
     required this.onTap,
+    this.previewBytes,
+    this.isUploading = false,
   });
 
   final IconData icon;
   final String title;
   final String uploadedName;
+  final Uint8List? previewBytes;
+  final bool isUploading;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final isUploaded = uploadedName.isNotEmpty;
+    final hasVisual = previewBytes != null ||
+        uploadedName.trim().toLowerCase().startsWith('http');
 
     return OnboardingDashedBox(
       borderColor: isUploaded ? AppColors.online : const Color(0xFFC8BCE2),
@@ -291,17 +348,27 @@ class _DocumentUploadCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 58,
-                height: 40,
+                width: hasVisual ? 88 : 58,
+                height: hasVisual ? 56 : 40,
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3ECFF),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFDED3F5)),
                 ),
-                child: Icon(
-                  isUploaded ? Icons.verified_rounded : icon,
-                  color: isUploaded ? AppColors.online : AppColors.primary,
-                  size: 24,
+                child: UploadedPhotoThumbnail(
+                  bytes: previewBytes,
+                  imagePath: uploadedName,
+                  width: hasVisual ? 88 : 58,
+                  height: hasVisual ? 56 : 40,
+                  borderRadius: 7,
+                  isUploading: isUploading,
+                  fallback: Center(
+                    child: Icon(
+                      isUploaded ? Icons.verified_rounded : icon,
+                      color: isUploaded ? AppColors.online : AppColors.primary,
+                      size: 24,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),

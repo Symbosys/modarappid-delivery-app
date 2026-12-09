@@ -8,6 +8,17 @@ class DeliveryApiConstants {
   DeliveryApiConstants._();
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static String? _resolvedBaseUrl;
+
+  static bool get hasEnvOverride => _envBaseUrl.trim().isNotEmpty;
+
+  static void setResolvedBaseUrl(String baseUrl) {
+    final trimmed = baseUrl.trim();
+    if (trimmed.isEmpty) return;
+    _resolvedBaseUrl = trimmed.endsWith('/')
+        ? trimmed.substring(0, trimmed.length - 1)
+        : trimmed;
+  }
 
   static String get defaultBaseUrl {
     final trimmed = _envBaseUrl.trim();
@@ -18,15 +29,24 @@ class DeliveryApiConstants {
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:3000/v1';
+      // 127.0.0.1 works over USB (`adb reverse tcp:3000 tcp:3000`);
+      // DeliveryDioClient auto-falls back to 10.0.2.2 on emulators.
+      return 'http://127.0.0.1:3000/v1';
     }
 
     return 'http://localhost:3000/v1';
   }
 
+  static String get activeBaseUrl => _resolvedBaseUrl ?? defaultBaseUrl;
+
+  static const List<String> androidFallbackBaseUrls = <String>[
+    'http://10.0.2.2:3000/v1',
+    'http://127.0.0.1:3000/v1',
+  ];
+
   /// Derives the root Socket.IO host URL by stripping a trailing `/v1`.
   static String get socketBaseUrl {
-    final api = defaultBaseUrl;
+    final api = activeBaseUrl;
     if (api.endsWith('/v1')) {
       return api.substring(0, api.length - 3);
     }

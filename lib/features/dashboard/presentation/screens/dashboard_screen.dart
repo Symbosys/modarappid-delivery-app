@@ -7,6 +7,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../../../core/widgets/moda_speed_bag_mark.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../../../notifications/presentation/providers/delivery_notifications_provider.dart';
 import '../../data/models/delivery_order_models.dart';
@@ -224,6 +225,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             _buildTopHeader(
               riderInitials: _initials(fullName),
+              avatarUrl: profile?.avatar ?? '',
               unreadCount: unreadCount,
               dashState: dashState,
             ),
@@ -371,6 +373,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Widget _buildTopHeader({
     required String riderInitials,
+    required String avatarUrl,
     required int unreadCount,
     required DeliveryDashboardState dashState,
   }) {
@@ -437,13 +440,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(
-                riderInitials,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
+              child: UploadedPhotoThumbnail(
+                imagePath: avatarUrl,
+                width: 38,
+                height: 38,
+                isCircular: true,
+                fallback: Center(
+                  child: Text(
+                    riderInitials,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../data/delivery_auth_repository.dart';
 import '../../data/models/rider_auth_models.dart';
@@ -47,15 +48,18 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
   }
 
   Future<bool> requestOtp(String mobileNumber) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoading: true, clearError: true, clearDevOtp: true);
     try {
       await _repo.requestOtp(mobileNumber);
       if (!mounted) return false;
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, devOtp: _repo.lastDevOtp);
       return true;
     } catch (e) {
       if (!mounted) return false;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return false;
     }
   }
@@ -80,7 +84,10 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
       return profile;
     } catch (e) {
       if (!mounted) return null;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return null;
     }
   }
@@ -110,7 +117,10 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
       return saved;
     } catch (e) {
       if (!mounted) return null;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return null;
     }
   }
@@ -142,7 +152,10 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
       return updated;
     } catch (e) {
       if (!mounted) return null;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return null;
     }
   }
@@ -186,7 +199,10 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
       return saved;
     } catch (e) {
       if (!mounted) return null;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return null;
     }
   }
@@ -205,16 +221,53 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
     XFile? file, {
     required String fallbackName,
     String folder = 'kyc',
+    String? field,
+    String? orderId,
   }) async {
     if (file == null) return fallbackName;
     try {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) return file.name;
-      return await _repo.uploadDocument(
+      final uploaded = await _repo.uploadDocument(
         bytes: bytes,
         fileName: file.name,
         folder: folder,
+        field: field,
+        orderId: orderId,
       );
+      if (mounted && state.profile != null) {
+        final target = (field ?? folder).toLowerCase();
+        if (target == 'avatar') {
+          state = state.copyWith(
+            profile: state.profile!.copyWith(avatar: uploaded),
+          );
+        } else if (target == 'dl_front') {
+          state = state.copyWith(
+            profile: state.profile!.copyWith(dlImagePath: uploaded),
+          );
+        } else if (target == 'dl_back') {
+          state = state.copyWith(
+            profile: state.profile!.copyWith(dlBackImagePath: uploaded),
+          );
+        } else if (target == 'rc') {
+          state = state.copyWith(
+            profile: state.profile!.copyWith(rcImagePath: uploaded),
+          );
+        } else if (target == 'id') {
+          state = state.copyWith(
+            profile: state.profile!.copyWith(idImagePath: uploaded),
+          );
+        }
+      }
+      return uploaded;
+    } on DeliveryApiException catch (e) {
+      if (!e.isNotFound && !e.isNetworkError) {
+        if (mounted) {
+          state = state.copyWith(errorMessage: e.message);
+        }
+        rethrow;
+      }
+      return file.name.isNotEmpty ? file.name : fallbackName;
     } catch (_) {
       return file.name.isNotEmpty ? file.name : fallbackName;
     }
@@ -239,7 +292,10 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
       return approved;
     } catch (e) {
       if (!mounted) return null;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
       return null;
     }
   }

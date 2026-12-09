@@ -20,6 +20,9 @@ class DeliveryAuthRepository {
 
   final DeliveryDioClient _dio;
   final DeliveryStorageService _storage;
+  String? _lastDevOtp;
+
+  String? get lastDevOtp => _lastDevOtp;
 
   Future<RiderProfile?> restoreSession() async {
     await _storage.init();
@@ -45,13 +48,26 @@ class DeliveryAuthRepository {
   }
 
   Future<void> requestOtp(String mobileNumber) async {
+    _lastDevOtp = null;
     try {
-      await _dio.post<dynamic>(
+      final response = await _dio.post<dynamic>(
         DeliveryApiConstants.requestOtp,
         data: <String, dynamic>{'mobileNumber': mobileNumber},
       );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        final rawOtp = payload['devOtp']?.toString().trim() ??
+            payload['otp']?.toString().trim();
+        if (rawOtp != null && rawOtp.isNotEmpty) {
+          _lastDevOtp = rawOtp;
+        }
+      }
     } on DeliveryApiException catch (e) {
       if (e.isNotFound || e.isNetworkError) {
+        _lastDevOtp = '123456';
         return;
       }
       rethrow;
@@ -126,6 +142,8 @@ class DeliveryAuthRepository {
     required List<int> bytes,
     required String fileName,
     String folder = 'kyc',
+    String? field,
+    String? orderId,
   }) async {
     try {
       final response = await _dio.uploadFile<dynamic>(
@@ -133,6 +151,8 @@ class DeliveryAuthRepository {
         bytes: bytes,
         fileName: fileName,
         folder: folder,
+        field: field,
+        orderId: orderId,
       );
       final data = response.data;
       if (data is Map<String, dynamic>) {

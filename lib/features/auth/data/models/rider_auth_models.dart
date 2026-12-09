@@ -252,6 +252,7 @@ class RiderAuthState {
     this.isAuthenticated = false,
     this.profile,
     this.errorMessage,
+    this.devOtp,
   });
 
   final bool isInitialized;
@@ -259,6 +260,7 @@ class RiderAuthState {
   final bool isAuthenticated;
   final RiderProfile? profile;
   final String? errorMessage;
+  final String? devOtp;
 
   RiderKycStatus get kycStatus =>
       profile?.kycStatus ?? RiderKycStatus.notSubmitted;
@@ -271,6 +273,8 @@ class RiderAuthState {
     bool clearProfile = false,
     String? errorMessage,
     bool clearError = false,
+    String? devOtp,
+    bool clearDevOtp = false,
   }) {
     return RiderAuthState(
       isInitialized: isInitialized ?? this.isInitialized,
@@ -278,6 +282,7 @@ class RiderAuthState {
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       profile: clearProfile ? null : (profile ?? this.profile),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      devOtp: clearDevOtp ? null : (devOtp ?? this.devOtp),
     );
   }
 }

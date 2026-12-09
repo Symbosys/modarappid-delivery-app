@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../constants/delivery_api_constants.dart';
 import '../services/delivery_storage_service.dart';
@@ -40,21 +41,25 @@ class DeliveryDioClient {
     Dio? refreshDio,
     this.onSessionExpired,
   })  : _storage = storageService,
-        _baseUrl = baseUrl ?? DeliveryApiConstants.defaultBaseUrl,
+        _baseUrl = baseUrl ?? DeliveryApiConstants.activeBaseUrl,
+        _hasExplicitBaseUrl =
+            baseUrl != null || DeliveryApiConstants.hasEnvOverride,
         _dio = dio ??
-            Dio(_buildOptions(baseUrl ?? DeliveryApiConstants.defaultBaseUrl)),
+            Dio(_buildOptions(baseUrl ?? DeliveryApiConstants.activeBaseUrl)),
         _refreshDio = refreshDio ??
-            Dio(_buildOptions(baseUrl ?? DeliveryApiConstants.defaultBaseUrl)) {
+            Dio(_buildOptions(baseUrl ?? DeliveryApiConstants.activeBaseUrl)) {
     _attachInterceptors();
   }
 
   final DeliveryStorageService _storage;
-  final String _baseUrl;
+  String _baseUrl;
+  final bool _hasExplicitBaseUrl;
   final Dio _dio;
   final Dio _refreshDio;
   final void Function()? onSessionExpired;
 
   Completer<String?>? _refreshCompleter;
+  bool _didProbeAndroidHost = false;
 
   Dio get rawDio => _dio;
   String get baseUrl => _baseUrl;
@@ -101,6 +106,34 @@ class DeliveryDioClient {
         onError: (err, handler) async {
           final status = err.response?.statusCode;
           final requestOptions = err.requestOptions;
+
+          if (!kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android &&
+              !_hasExplicitBaseUrl &&
+              !_didProbeAndroidHost &&
+              status == null &&
+              (err.type == DioExceptionType.connectionError ||
+                  err.type == DioExceptionType.connectionTimeout ||
+                  err.type == DioExceptionType.unknown)) {
+            _didProbeAndroidHost = true;
+            final fallbackUrl = await _findReachableAndroidBaseUrl();
+            if (fallbackUrl != null) {
+              _baseUrl = fallbackUrl;
+              _dio.options.baseUrl = fallbackUrl;
+              _refreshDio.options.baseUrl = fallbackUrl;
+              DeliveryApiConstants.setResolvedBaseUrl(fallbackUrl);
+              requestOptions.baseUrl = fallbackUrl;
+              try {
+                final retryResponse = await _dio.fetch<dynamic>(requestOptions);
+                handler.resolve(retryResponse);
+                return;
+              } on DioException catch (retryErr) {
+                handler.next(retryErr);
+                return;
+              }
+            }
+          }
+
           final alreadyRetried = requestOptions.extra['retriedAuth'] == true;
           final skipAuth = requestOptions.extra['skipAuth'] == true ||
               _isPublicAuthPath(requestOptions.path);
@@ -125,6 +158,26 @@ class DeliveryDioClient {
         },
       ),
     );
+  }
+
+  Future<String?> _findReachableAndroidBaseUrl() async {
+    for (final candidate in DeliveryApiConstants.androidFallbackBaseUrls) {
+      if (candidate == _baseUrl) continue;
+      final probe = Dio(
+        BaseOptions(
+          baseUrl: candidate,
+          connectTimeout: const Duration(milliseconds: 1200),
+          receiveTimeout: const Duration(milliseconds: 1200),
+        ),
+      );
+      try {
+        final res = await probe.get<dynamic>(DeliveryApiConstants.health);
+        if (res.statusCode == 200) {
+          return candidate;
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   Future<String?> _refreshAccessToken() async {
@@ -267,10 +320,15 @@ class DeliveryDioClient {
     required String fileName,
     String folder = 'kyc',
     String fieldName = 'file',
+    String? field,
+    String? orderId,
   }) async {
     try {
       final formData = FormData.fromMap(<String, dynamic>{
         'folder': folder,
+        if (field != null && field.trim().isNotEmpty) 'field': field.trim(),
+        if (orderId != null && orderId.trim().isNotEmpty)
+          'orderId': orderId.trim(),
         fieldName: MultipartFile.fromBytes(bytes, filename: fileName),
       });
       return await _dio.post<T>(path, data: formData);

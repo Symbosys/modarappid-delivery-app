@@ -9,6 +9,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../../../core/widgets/moda_brand_header.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../../core/widgets/uploaded_photo_preview.dart';
 import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../../../dashboard/data/models/delivery_order_models.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
@@ -32,16 +33,20 @@ class ActiveDeliveryScreen extends ConsumerStatefulWidget {
 
 class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
   final Set<int> _checkedItems = <int>{};
+  final TextEditingController _pickupOtpController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
 
   bool _cashCollected = false;
   String _pickupPhotoName = '';
   String _proofPhotoName = '';
+  Uint8List? _pickupPhotoBytes;
+  Uint8List? _proofPhotoBytes;
   String? _lastPingLabel;
 
   @override
   void dispose() {
+    _pickupOtpController.dispose();
     _otpController.dispose();
     super.dispose();
   }
@@ -61,7 +66,11 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
     }
   }
 
-  Future<void> _capturePhoto(String label, ValueChanged<String> onPicked) async {
+  Future<void> _capturePhoto(
+    String label,
+    String orderId,
+    void Function(Uint8List? bytes, String path) onPicked,
+  ) async {
     final fallbackName = '${label.toLowerCase().replaceAll(' ', '_')}.jpg';
     try {
       final file = await _picker.pickImage(
@@ -69,17 +78,33 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
         imageQuality: 85,
       );
       if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isNotEmpty) {
+        onPicked(bytes, '');
+      }
       final uploaded = await ref.read(riderAuthProvider.notifier).uploadPickedFile(
             file,
             fallbackName: fallbackName,
             folder: 'proof',
+            field: 'proof',
+            orderId: orderId,
           );
       if (mounted) {
-        onPicked(uploaded);
+        onPicked(bytes.isNotEmpty ? bytes : null, uploaded);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('$label photo uploaded successfully'),
+              backgroundColor: AppColors.online,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     } catch (_) {
       if (mounted) {
-        onPicked(fallbackName);
+        onPicked(null, fallbackName);
       }
     }
   }
@@ -123,14 +148,29 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
   }
 
   Future<void> _onArrivedAtStore(DeliveryOrderTask order) async {
+    final pickupOtp = _pickupOtpController.text.trim();
+    if (pickupOtp.length != 4) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Enter the 4-digit Pickup OTP from vendor'),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
     final updated =
         await ref.read(deliveryOrdersProvider.notifier).advanceOrderStage(
               order: order,
               nextStage: DeliveryOrderStage.pickedUp,
+              otp: pickupOtp,
             );
     if (!mounted) return;
     if (updated == null) {
-      _showStageError('Failed to update pickup status');
+      _showStageError('Invalid vendor pickup OTP');
     }
   }
 
@@ -175,16 +215,22 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
     }
 
     final enteredOtp = _otpController.text.trim();
-    if (enteredOtp.length != 4 || enteredOtp != order.deliveryOtp) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Enter the 4-digit customer OTP (${order.deliveryOtp})',
+    final hasLocalDemoOtp = order.deliveryOtp.trim().isNotEmpty;
+    if (enteredOtp.length != 4 ||
+        (hasLocalDemoOtp && enteredOtp != order.deliveryOtp.trim())) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              hasLocalDemoOtp
+                  ? 'Enter the 4-digit customer OTP (${order.deliveryOtp})'
+                  : 'Enter the 4-digit customer Delivery OTP',
+            ),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
           ),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+        );
       return;
     }
 
@@ -608,7 +654,7 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Pickup Instructions',
+            'Verify Store Pickup OTP',
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 14,
@@ -618,11 +664,27 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Reach ${order.storeName} and tap Arrived at Store to verify ${order.totalItemCount} item(s).',
+            'Reach ${order.storeName}, ask for the 4-digit Pickup OTP to collect ${order.totalItemCount} item(s).',
             style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 12.5,
               color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _pickupOtpController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4),
+            ],
+            decoration: const InputDecoration(
+              hintText: 'Enter 4-digit vendor pickup OTP',
+              prefixIcon: Icon(
+                Icons.pin_outlined,
+                color: AppColors.primary,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -705,18 +767,31 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
           OutlinedButton.icon(
             onPressed: () => _capturePhoto(
               'Pickup',
-              (name) => setState(() => _pickupPhotoName = name),
+              order.orderId,
+              (bytes, path) => setState(() {
+                if (bytes != null) _pickupPhotoBytes = bytes;
+                if (path.isNotEmpty) _pickupPhotoName = path;
+              }),
             ),
-            icon: Icon(
-              _pickupPhotoName.isNotEmpty
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.camera_alt_outlined,
-              size: 18,
-            ),
+            icon: (_pickupPhotoBytes != null || _pickupPhotoName.isNotEmpty)
+                ? UploadedPhotoThumbnail(
+                    bytes: _pickupPhotoBytes,
+                    imagePath: _pickupPhotoName,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 5,
+                    fallback: const Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 18,
+                    ),
+                  )
+                : const Icon(Icons.camera_alt_outlined, size: 18),
             label: Text(
-              _pickupPhotoName.isNotEmpty
-                  ? 'Pickup Photo: $_pickupPhotoName'
+              (_pickupPhotoName.isNotEmpty || _pickupPhotoBytes != null)
+                  ? 'Pickup Photo: ${formatUploadedFileName(_pickupPhotoName, fallbackLabel: 'Attached')}'
                   : 'Capture Pickup Photo (Optional)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(height: 12),
@@ -831,7 +906,9 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
                 ],
               ),
               Text(
-                'Ask ${order.customerName} for 4-digit Delivery OTP (Demo OTP: ${order.deliveryOtp})',
+                order.deliveryOtp.trim().isNotEmpty
+                    ? 'Ask ${order.customerName} for 4-digit Delivery OTP (Demo OTP: ${order.deliveryOtp})'
+                    : 'Ask ${order.customerName} for their 4-digit Delivery OTP',
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 12,
@@ -858,18 +935,31 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
               OutlinedButton.icon(
                 onPressed: () => _capturePhoto(
                   'Delivery Proof',
-                  (name) => setState(() => _proofPhotoName = name),
+                  order.orderId,
+                  (bytes, path) => setState(() {
+                    if (bytes != null) _proofPhotoBytes = bytes;
+                    if (path.isNotEmpty) _proofPhotoName = path;
+                  }),
                 ),
-                icon: Icon(
-                  _proofPhotoName.isNotEmpty
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.photo_camera_outlined,
-                  size: 18,
-                ),
+                icon: (_proofPhotoBytes != null || _proofPhotoName.isNotEmpty)
+                    ? UploadedPhotoThumbnail(
+                        bytes: _proofPhotoBytes,
+                        imagePath: _proofPhotoName,
+                        width: 24,
+                        height: 24,
+                        borderRadius: 5,
+                        fallback: const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 18,
+                        ),
+                      )
+                    : const Icon(Icons.photo_camera_outlined, size: 18),
                 label: Text(
-                  _proofPhotoName.isNotEmpty
-                      ? 'Proof Attached: $_proofPhotoName'
+                  (_proofPhotoName.isNotEmpty || _proofPhotoBytes != null)
+                      ? 'Proof Attached: ${formatUploadedFileName(_proofPhotoName, fallbackLabel: 'Attached')}'
                       : 'Capture Proof of Delivery (Optional)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(height: 14),
