@@ -34,6 +34,25 @@ class DeliveryOrdersRepository {
     return sampleHistoryOrders();
   }
 
+  Future<DeliveryOrderTask?> fetchOrderDetails(String orderId) async {
+    try {
+      final response =
+          await _dio.get<dynamic>(DeliveryApiConstants.orderDetails(orderId));
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload['orderId'] != null || payload['id'] != null) {
+          return DeliveryOrderTask.fromJson(payload);
+        }
+      }
+    } on DeliveryApiException catch (e) {
+      if (!e.isNotFound && !e.isNetworkError) rethrow;
+    }
+    return null;
+  }
+
   Future<DeliveryOrderTask> updateOrderStatus({
     required DeliveryOrderTask order,
     required DeliveryOrderStage nextStage,
@@ -41,7 +60,7 @@ class DeliveryOrdersRepository {
     String? proofPhotoPath,
   }) async {
     try {
-      await _dio.patch<dynamic>(
+      final response = await _dio.patch<dynamic>(
         DeliveryApiConstants.orderStatus(order.orderId),
         data: <String, dynamic>{
           'status': nextStage.apiValue,
@@ -50,6 +69,15 @@ class DeliveryOrdersRepository {
             'proofPhotoPath': proofPhotoPath,
         },
       );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload['orderId'] != null || payload['id'] != null) {
+          return DeliveryOrderTask.fromJson(payload);
+        }
+      }
     } on DeliveryApiException catch (e) {
       if (!e.isNotFound && !e.isNetworkError) rethrow;
     }

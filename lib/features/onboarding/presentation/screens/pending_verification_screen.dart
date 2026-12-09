@@ -42,9 +42,21 @@ class PendingVerificationScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    await ref.read(riderAuthProvider.notifier).approveDemoVerification();
+    final approved =
+        await ref.read(riderAuthProvider.notifier).approveDemoVerification();
     if (!context.mounted) return;
-    context.go(RoutePaths.dashboard);
+    if (approved != null) {
+      context.go(RoutePaths.dashboard);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to approve verification right now'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../../../core/services/delivery_storage_service.dart';
 import '../../../../core/services/location_tracking_service.dart';
@@ -125,15 +126,22 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
       final summary = await _repo.fetchDashboard();
       if (!mounted) return;
 
+      final nextOnline = summary.isOnline ?? savedOnline;
+      if (summary.isOnline != null && summary.isOnline != savedOnline) {
+        try {
+          await _storage.saveRiderMeta(isOnline: nextOnline);
+        } catch (_) {}
+      }
+
       final nextActive = state.activeOrder ?? summary.activeOrder;
-      final nextIncoming = (savedOnline && nextActive == null)
+      final nextIncoming = (nextOnline && nextActive == null)
           ? (state.incomingRequest ?? summary.incomingRequest)
           : null;
 
       state = state.copyWith(
         isLoading: false,
-        isOnline: savedOnline,
-        gpsStatusLabel: savedOnline ? 'GPS Active • Live' : 'GPS Standby',
+        isOnline: nextOnline,
+        gpsStatusLabel: nextOnline ? 'GPS Active • Live' : 'GPS Standby',
         todayEarnings: summary.todayEarnings,
         tripsCompleted: summary.tripsCompleted,
         onlineHours: summary.onlineHours,
@@ -161,7 +169,21 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
     state = state.copyWith(isSyncingDuty: true, clearError: true);
     try {
       await _repo.setDutyStatus(goOnline);
-    } catch (_) {}
+    } on DeliveryApiException catch (e) {
+      if (!mounted) return;
+      state = state.copyWith(
+        isSyncingDuty: false,
+        errorMessage: e.message,
+      );
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      state = state.copyWith(
+        isSyncingDuty: false,
+        errorMessage: e.toString(),
+      );
+      return;
+    }
 
     if (!mounted) return;
 
@@ -285,7 +307,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
       if (!mounted) return null;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: e.toString(),
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
       );
       return null;
     }

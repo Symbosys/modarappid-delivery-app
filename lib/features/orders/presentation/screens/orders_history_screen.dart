@@ -167,6 +167,19 @@ class _OrdersHistoryScreenState extends ConsumerState<OrdersHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<DeliveryDashboardState>(deliveryDashboardProvider, (prev, next) {
+      final msg = next.errorMessage;
+      if (msg != null && msg.isNotEmpty && msg != prev?.errorMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
+
     final dashState = ref.watch(deliveryDashboardProvider);
     final ordersState = ref.watch(deliveryOrdersProvider);
     final unreadCount = ref

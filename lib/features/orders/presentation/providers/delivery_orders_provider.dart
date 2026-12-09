@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../../dashboard/data/models/delivery_order_models.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
@@ -80,7 +81,10 @@ class DeliveryOrdersNotifier extends StateNotifier<DeliveryOrdersState> {
       state = state.copyWith(isLoading: false, historyOrders: merged);
     } catch (e) {
       if (!mounted) return;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
     }
   }
 
@@ -119,7 +123,7 @@ class DeliveryOrdersNotifier extends StateNotifier<DeliveryOrdersState> {
       if (!mounted) return null;
       state = state.copyWith(
         isUpdatingStatus: false,
-        errorMessage: e.toString(),
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
       );
       return null;
     }

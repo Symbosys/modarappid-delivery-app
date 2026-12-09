@@ -46,6 +46,8 @@ class DeliveryDashboardRepository {
           tripsCompleted: (payload['tripsCompleted'] as num?)?.toInt() ?? 0,
           onlineHours: (payload['onlineHours'] as num?)?.toDouble() ?? 0,
           acceptanceRate: (payload['acceptanceRate'] as num?)?.toInt() ?? 96,
+          isOnline: payload['isOnline'] as bool?,
+          isAvailable: payload['isAvailable'] as bool? ?? true,
           availableOrders: availableList,
           activeOrder: active,
           incomingRequest: incoming,
@@ -66,7 +68,6 @@ class DeliveryDashboardRepository {
   }
 
   Future<bool> setDutyStatus(bool isOnline) async {
-    await _storage.saveRiderMeta(isOnline: isOnline);
     try {
       await _dio.patch<dynamic>(
         DeliveryApiConstants.dutyToggle,
@@ -75,6 +76,7 @@ class DeliveryDashboardRepository {
     } on DeliveryApiException catch (e) {
       if (!e.isNotFound && !e.isNetworkError) rethrow;
     }
+    await _storage.saveRiderMeta(isOnline: isOnline);
     return isOnline;
   }
 

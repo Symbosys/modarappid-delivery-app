@@ -189,6 +189,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<DeliveryDashboardState>(deliveryDashboardProvider, (prev, next) {
+      final msg = next.errorMessage;
+      if (msg != null && msg.isNotEmpty && msg != prev?.errorMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
+
     final dashState = ref.watch(deliveryDashboardProvider);
     final profile = ref.watch(riderAuthProvider).profile;
     final unreadCount = ref

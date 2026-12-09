@@ -236,6 +236,8 @@ class RiderDashboardSummary {
     required this.tripsCompleted,
     required this.onlineHours,
     required this.acceptanceRate,
+    this.isOnline,
+    this.isAvailable = true,
     this.availableOrders = const [],
     this.activeOrder,
     this.incomingRequest,
@@ -245,6 +247,8 @@ class RiderDashboardSummary {
   final int tripsCompleted;
   final double onlineHours;
   final int acceptanceRate;
+  final bool? isOnline;
+  final bool isAvailable;
   final List<DeliveryOrderTask> availableOrders;
   final DeliveryOrderTask? activeOrder;
   final DeliveryOrderTask? incomingRequest;

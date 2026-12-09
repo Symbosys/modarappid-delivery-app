@@ -9,6 +9,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../../../core/widgets/moda_brand_header.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/presentation/providers/rider_auth_provider.dart';
 import '../../../dashboard/data/models/delivery_order_models.dart';
 import '../../../dashboard/presentation/providers/delivery_dashboard_provider.dart';
 import '../../../earnings/presentation/providers/delivery_earnings_provider.dart';
@@ -61,18 +62,24 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
   }
 
   Future<void> _capturePhoto(String label, ValueChanged<String> onPicked) async {
+    final fallbackName = '${label.toLowerCase().replaceAll(' ', '_')}.jpg';
     try {
       final file = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 85,
       );
-      if (file != null && mounted) {
-        onPicked(file.name);
-        return;
+      if (file == null || !mounted) return;
+      final uploaded = await ref.read(riderAuthProvider.notifier).uploadPickedFile(
+            file,
+            fallbackName: fallbackName,
+            folder: 'proof',
+          );
+      if (mounted) {
+        onPicked(uploaded);
       }
     } catch (_) {
       if (mounted) {
-        onPicked('${label.toLowerCase().replaceAll(' ', '_')}.jpg');
+        onPicked(fallbackName);
       }
     }
   }
@@ -104,11 +111,27 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
     });
   }
 
+  void _showStageError(String fallbackMessage) {
+    final msg = ref.read(deliveryOrdersProvider).errorMessage;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text((msg != null && msg.isNotEmpty) ? msg : fallbackMessage),
+        backgroundColor: AppColors.danger,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _onArrivedAtStore(DeliveryOrderTask order) async {
-    await ref.read(deliveryOrdersProvider.notifier).advanceOrderStage(
-          order: order,
-          nextStage: DeliveryOrderStage.pickedUp,
-        );
+    final updated =
+        await ref.read(deliveryOrdersProvider.notifier).advanceOrderStage(
+              order: order,
+              nextStage: DeliveryOrderStage.pickedUp,
+            );
+    if (!mounted) return;
+    if (updated == null) {
+      _showStageError('Failed to update pickup status');
+    }
   }
 
   Future<void> _onStartOutForDelivery(DeliveryOrderTask order) async {
@@ -124,11 +147,16 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
     }
     await _emitLocationPing(order);
     if (!mounted) return;
-    await ref.read(deliveryOrdersProvider.notifier).advanceOrderStage(
-          order: order,
-          nextStage: DeliveryOrderStage.outForDelivery,
-          proofPhotoPath: _pickupPhotoName,
-        );
+    final updated =
+        await ref.read(deliveryOrdersProvider.notifier).advanceOrderStage(
+              order: order,
+              nextStage: DeliveryOrderStage.outForDelivery,
+              proofPhotoPath: _pickupPhotoName,
+            );
+    if (!mounted) return;
+    if (updated == null) {
+      _showStageError('Failed to start delivery');
+    }
   }
 
   Future<void> _onCompleteDelivery(DeliveryOrderTask order) async {
@@ -167,7 +195,11 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
               otp: enteredOtp,
               proofPhotoPath: _proofPhotoName,
             );
-    if (!mounted || completed == null) return;
+    if (!mounted) return;
+    if (completed == null) {
+      _showStageError('Failed to complete delivery');
+      return;
+    }
 
     ref.read(deliveryEarningsProvider.notifier).creditDeliveryEarning(
           orderNumber: order.orderNumber,
