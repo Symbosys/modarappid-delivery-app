@@ -261,6 +261,24 @@ class DeliveryDioClient {
     }
   }
 
+  Future<Response<T>> uploadFile<T>(
+    String path, {
+    required List<int> bytes,
+    required String fileName,
+    String folder = 'kyc',
+    String fieldName = 'file',
+  }) async {
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        'folder': folder,
+        fieldName: MultipartFile.fromBytes(bytes, filename: fileName),
+      });
+      return await _dio.post<T>(path, data: formData);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   DeliveryApiException _mapError(DioException err) {
     final status = err.response?.statusCode;
     final data = err.response?.data;
@@ -268,10 +286,16 @@ class DeliveryDioClient {
     String? code;
 
     if (data is Map<String, dynamic>) {
-      message = data['message']?.toString() ??
-          data['error']?.toString() ??
-          message;
-      code = data['code']?.toString();
+      final nestedError = data['error'];
+      if (nestedError is Map<String, dynamic>) {
+        message = nestedError['message']?.toString() ?? message;
+        code = nestedError['code']?.toString();
+      } else {
+        message = data['message']?.toString() ??
+            nestedError?.toString() ??
+            message;
+        code = data['code']?.toString();
+      }
     }
 
     return DeliveryApiException(

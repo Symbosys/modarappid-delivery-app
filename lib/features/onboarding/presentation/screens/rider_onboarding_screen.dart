@@ -97,8 +97,17 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                   try {
                     final file =
                         await _picker.pickImage(source: ImageSource.camera);
-                    if (mounted && file != null) {
-                      setState(() => _avatarPath = file.name);
+                    if (file != null) {
+                      final uploaded = await ref
+                          .read(riderAuthProvider.notifier)
+                          .uploadPickedFile(
+                            file,
+                            fallbackName: 'rider_selfie.jpg',
+                            folder: 'avatar',
+                          );
+                      if (mounted) {
+                        setState(() => _avatarPath = uploaded);
+                      }
                     }
                   } catch (_) {
                     if (mounted) {
@@ -116,8 +125,17 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                   try {
                     final file =
                         await _picker.pickImage(source: ImageSource.gallery);
-                    if (mounted && file != null) {
-                      setState(() => _avatarPath = file.name);
+                    if (file != null) {
+                      final uploaded = await ref
+                          .read(riderAuthProvider.notifier)
+                          .uploadPickedFile(
+                            file,
+                            fallbackName: 'rider_avatar.jpg',
+                            folder: 'avatar',
+                          );
+                      if (mounted) {
+                        setState(() => _avatarPath = uploaded);
+                      }
                     }
                   } catch (_) {
                     if (mounted) {
@@ -150,6 +168,15 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
     if (!mounted) return;
     if (updated != null) {
       context.push(RoutePaths.onboardingVehicle);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to save personal details'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

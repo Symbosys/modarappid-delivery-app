@@ -69,8 +69,15 @@ class _OnboardingDocumentsScreenState
                   try {
                     final file =
                         await _picker.pickImage(source: ImageSource.camera);
+                    final uploaded = await ref
+                        .read(riderAuthProvider.notifier)
+                        .uploadPickedFile(
+                          file,
+                          fallbackName: fallbackName,
+                          folder: 'dl',
+                        );
                     if (mounted) {
-                      onPicked(file?.name ?? fallbackName);
+                      onPicked(uploaded);
                     }
                   } catch (_) {
                     if (mounted) onPicked(fallbackName);
@@ -86,8 +93,15 @@ class _OnboardingDocumentsScreenState
                   try {
                     final file =
                         await _picker.pickImage(source: ImageSource.gallery);
+                    final uploaded = await ref
+                        .read(riderAuthProvider.notifier)
+                        .uploadPickedFile(
+                          file,
+                          fallbackName: fallbackName,
+                          folder: 'dl',
+                        );
                     if (mounted) {
-                      onPicked(file?.name ?? fallbackName);
+                      onPicked(uploaded);
                     }
                   } catch (_) {
                     if (mounted) onPicked(fallbackName);
@@ -140,6 +154,15 @@ class _OnboardingDocumentsScreenState
     if (!mounted) return;
     if (updated != null) {
       context.push(RoutePaths.onboardingBank);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to save Driving License details'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

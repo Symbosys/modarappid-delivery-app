@@ -63,24 +63,34 @@ class DeliveryProfileRepository {
           : current.ifscCode,
     );
 
+    RiderProfile resolved = updated;
     try {
-      await _dio.patch<dynamic>(
+      final response = await _dio.patch<dynamic>(
         DeliveryApiConstants.profile,
         data: updated.toJson(),
       );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload.containsKey('id') || payload.containsKey('phone')) {
+          resolved = RiderProfile.fromJson(payload);
+        }
+      }
     } on DeliveryApiException catch (e) {
       if (!e.isNotFound && !e.isNetworkError) rethrow;
     }
 
-    await _persistLocal(updated);
+    await _persistLocal(resolved);
     await _storage.saveRiderMeta(
-      riderId: updated.id,
-      name: updated.name,
-      phone: updated.phone,
-      vehicleNumber: updated.vehicleNumber,
-      kycStatus: updated.kycStatus.apiValue,
+      riderId: resolved.id,
+      name: resolved.name,
+      phone: resolved.phone,
+      vehicleNumber: resolved.vehicleNumber,
+      kycStatus: resolved.kycStatus.apiValue,
     );
-    return updated;
+    return resolved;
   }
 
   Future<void> _persistLocal(RiderProfile profile) async {

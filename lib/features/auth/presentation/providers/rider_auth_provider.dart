@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../data/delivery_auth_repository.dart';
@@ -200,6 +201,25 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
     return updated;
   }
 
+  Future<String> uploadPickedFile(
+    XFile? file, {
+    required String fallbackName,
+    String folder = 'kyc',
+  }) async {
+    if (file == null) return fallbackName;
+    try {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return file.name;
+      return await _repo.uploadDocument(
+        bytes: bytes,
+        fileName: file.name,
+        folder: folder,
+      );
+    } catch (_) {
+      return file.name.isNotEmpty ? file.name : fallbackName;
+    }
+  }
+
   Future<RiderProfile?> approveDemoVerification() async {
     final current = state.profile ??
         const RiderProfile(
@@ -207,13 +227,21 @@ class RiderAuthNotifier extends StateNotifier<RiderAuthState> {
           name: 'Rider Partner',
           phone: '+91 9876543210',
         );
-    final approved = await _repo.approveDemoVerification(current);
-    if (!mounted) return null;
-    state = state.copyWith(
-      isAuthenticated: true,
-      profile: approved,
-    );
-    return approved;
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final approved = await _repo.approveDemoVerification(current);
+      if (!mounted) return null;
+      state = state.copyWith(
+        isLoading: false,
+        isAuthenticated: true,
+        profile: approved,
+      );
+      return approved;
+    } catch (e) {
+      if (!mounted) return null;
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return null;
+    }
   }
 
   void applyExternalProfile(RiderProfile profile) {

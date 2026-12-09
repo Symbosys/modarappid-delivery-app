@@ -122,27 +122,76 @@ class DeliveryAuthRepository {
     return profile;
   }
 
-  Future<RiderProfile> saveOnboardingStep(RiderProfile profile) async {
+  Future<String> uploadDocument({
+    required List<int> bytes,
+    required String fileName,
+    String folder = 'kyc',
+  }) async {
     try {
-      await _dio.post<dynamic>(
+      final response = await _dio.uploadFile<dynamic>(
+        DeliveryApiConstants.uploadDocument,
+        bytes: bytes,
+        fileName: fileName,
+        folder: folder,
+      );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        final url = payload['url']?.toString() ??
+            payload['secureUrl']?.toString() ??
+            payload['fileUrl']?.toString();
+        if (url != null && url.trim().isNotEmpty) {
+          return url.trim();
+        }
+      }
+    } on DeliveryApiException catch (e) {
+      if (!e.isNotFound && !e.isNetworkError) rethrow;
+    }
+    return fileName;
+  }
+
+  Future<RiderProfile> saveOnboardingStep(RiderProfile profile) async {
+    RiderProfile resolved = profile;
+    try {
+      final response = await _dio.post<dynamic>(
         DeliveryApiConstants.onboarding,
         data: profile.toJson(),
       );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload.containsKey('id') || payload.containsKey('phone')) {
+          resolved = RiderProfile.fromJson(payload);
+        }
+      }
     } on DeliveryApiException catch (e) {
       if (!e.isNotFound && !e.isNetworkError) rethrow;
     }
 
-    await _cacheProfile(profile);
-    return profile;
+    await _cacheProfile(resolved);
+    return resolved;
   }
 
   Future<RiderProfile> submitKyc(RiderProfile profile) async {
-    final submitted = profile.copyWith(kycStatus: RiderKycStatus.pending);
+    RiderProfile submitted = profile.copyWith(kycStatus: RiderKycStatus.pending);
     try {
-      await _dio.post<dynamic>(
+      final response = await _dio.post<dynamic>(
         DeliveryApiConstants.kycSubmit,
         data: submitted.toJson(),
       );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload.containsKey('id') || payload.containsKey('phone')) {
+          submitted = RiderProfile.fromJson(payload);
+        }
+      }
     } on DeliveryApiException catch (e) {
       if (!e.isNotFound && !e.isNetworkError) rethrow;
     }
@@ -170,7 +219,23 @@ class DeliveryAuthRepository {
   }
 
   Future<RiderProfile> approveDemoVerification(RiderProfile current) async {
-    final approved = current.copyWith(kycStatus: RiderKycStatus.verified);
+    RiderProfile approved = current.copyWith(kycStatus: RiderKycStatus.verified);
+    try {
+      final response = await _dio.post<dynamic>(
+        DeliveryApiConstants.kycDemoApprove,
+      );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'] is Map<String, dynamic>
+            ? data['data'] as Map<String, dynamic>
+            : data;
+        if (payload.containsKey('id') || payload.containsKey('phone')) {
+          approved = RiderProfile.fromJson(payload);
+        }
+      }
+    } on DeliveryApiException catch (e) {
+      if (!e.isNotFound && !e.isNetworkError) rethrow;
+    }
     await _cacheProfile(approved);
     return approved;
   }

@@ -79,6 +79,15 @@ class _OnboardingVehicleScreenState
     if (!mounted) return;
     if (updated != null) {
       context.push(RoutePaths.onboardingDocuments);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to save vehicle details'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

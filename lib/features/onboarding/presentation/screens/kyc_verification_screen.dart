@@ -96,8 +96,17 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                       source: ImageSource.camera,
                       imageQuality: 85,
                     );
-                    if (file != null && mounted) {
-                      onPicked(file.name);
+                    if (file != null) {
+                      final uploaded = await ref
+                          .read(riderAuthProvider.notifier)
+                          .uploadPickedFile(
+                            file,
+                            fallbackName: '${docLabel.toLowerCase()}_cam.jpg',
+                            folder: 'kyc',
+                          );
+                      if (mounted) {
+                        onPicked(uploaded);
+                      }
                     }
                   } catch (_) {
                     if (mounted) onPicked('${docLabel.toLowerCase()}_cam.jpg');
@@ -115,8 +124,17 @@ class _KycVerificationScreenState extends ConsumerState<KycVerificationScreen> {
                       source: ImageSource.gallery,
                       imageQuality: 85,
                     );
-                    if (file != null && mounted) {
-                      onPicked(file.name);
+                    if (file != null) {
+                      final uploaded = await ref
+                          .read(riderAuthProvider.notifier)
+                          .uploadPickedFile(
+                            file,
+                            fallbackName: '${docLabel.toLowerCase()}_doc.jpg',
+                            folder: 'kyc',
+                          );
+                      if (mounted) {
+                        onPicked(uploaded);
+                      }
                     }
                   } catch (_) {
                     if (mounted) onPicked('${docLabel.toLowerCase()}_doc.jpg');

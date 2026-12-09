@@ -50,6 +50,8 @@ class DeliveryApiConstants {
   static const String profile = '/delivery/profile';
   static const String onboarding = '/delivery/onboarding';
   static const String kycSubmit = '/delivery/kyc/submit';
+  static const String kycStatus = '/delivery/kyc/status';
+  static const String kycDemoApprove = '/delivery/kyc/demo-approve';
   static const String dutyToggle = '/delivery/duty-status';
   static const String locationUpdate = '/delivery/location';
 

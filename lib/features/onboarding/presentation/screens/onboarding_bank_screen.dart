@@ -78,6 +78,15 @@ class _OnboardingBankScreenState extends ConsumerState<OnboardingBankScreen> {
     if (!mounted) return;
     if (updated != null) {
       context.push(RoutePaths.onboardingReview);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to save bank details'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

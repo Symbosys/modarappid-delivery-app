@@ -42,6 +42,15 @@ class OnboardingReviewScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (saved != null) {
       context.go(RoutePaths.pendingVerification);
+    } else {
+      final err = ref.read(riderAuthProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? 'Unable to submit verification details'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
