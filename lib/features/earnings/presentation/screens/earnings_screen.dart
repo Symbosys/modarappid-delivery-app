@@ -380,6 +380,31 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<DeliveryEarningsState>(deliveryEarningsProvider, (prev, next) {
+      final msg = next.errorMessage;
+      if (msg != null && msg.isNotEmpty && msg != prev?.errorMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
+    ref.listen<DeliveryDashboardState>(deliveryDashboardProvider, (prev, next) {
+      final msg = next.errorMessage;
+      if (msg != null && msg.isNotEmpty && msg != prev?.errorMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
+
     final state = ref.watch(deliveryEarningsProvider);
     final dashState = ref.watch(deliveryDashboardProvider);
     final ordersState = ref.watch(deliveryOrdersProvider);

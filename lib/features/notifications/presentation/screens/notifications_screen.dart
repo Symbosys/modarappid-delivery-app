@@ -7,8 +7,24 @@ import '../../../../core/widgets/status_badge.dart';
 import '../providers/delivery_notifications_provider.dart';
 
 /// Rider Notifications Center showing surge alerts, payouts & KYC status updates.
-class NotificationsScreen extends ConsumerWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(deliveryNotificationsProvider.notifier).loadNotifications();
+      }
+    });
+  }
 
   IconData _iconFor(String category) {
     switch (category) {
@@ -22,7 +38,7 @@ class NotificationsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final items = ref.watch(deliveryNotificationsProvider);
 
     return Scaffold(
@@ -48,18 +64,30 @@ class NotificationsScreen extends ConsumerWidget {
             ),
           ),
           Expanded(
-            child: items.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: DeliveryStateCard(
-                      icon: Icons.notifications_none_rounded,
-                      title: 'No Notifications',
-                      message: 'You are all caught up on alerts and payouts.',
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: items.length,
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: () => ref
+                  .read(deliveryNotificationsProvider.notifier)
+                  .loadNotifications(force: true),
+              child: items.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      children: const [
+                        DeliveryStateCard(
+                          icon: Icons.notifications_none_rounded,
+                          title: 'No Notifications',
+                          message:
+                              'You are all caught up on alerts and payouts.',
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final n = items[index];
@@ -153,6 +181,7 @@ class NotificationsScreen extends ConsumerWidget {
                       );
                     },
                   ),
+            ),
           ),
         ],
       ),

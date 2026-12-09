@@ -80,6 +80,13 @@ class DeliveryEarningsRepository {
         final rawTxns = payload['transactions'] is List
             ? payload['transactions'] as List
             : const [];
+        final rawBars = payload['dailyBars'] is List
+            ? payload['dailyBars'] as List
+            : const [];
+        final parsedBars = rawBars
+            .whereType<num>()
+            .map((v) => v.toDouble())
+            .toList(growable: false);
         return EarningsSnapshot(
           walletBalance: (payload['walletBalance'] as num?)?.toDouble() ?? 0,
           todayEarnings: (payload['todayEarnings'] as num?)?.toDouble() ?? 0,
@@ -88,7 +95,9 @@ class DeliveryEarningsRepository {
           todayTrips: (payload['todayTrips'] as num?)?.toInt() ?? 0,
           weekTrips: (payload['weekTrips'] as num?)?.toInt() ?? 0,
           monthTrips: (payload['monthTrips'] as num?)?.toInt() ?? 0,
-          dailyBars: const [1240, 1680, 1420, 2010, 1760, 1620, 1810],
+          dailyBars: parsedBars.isNotEmpty
+              ? parsedBars
+              : const [0, 0, 0, 0, 0, 0, 0],
           transactions: rawTxns
               .whereType<Map<String, dynamic>>()
               .map(PayoutTransaction.fromJson)

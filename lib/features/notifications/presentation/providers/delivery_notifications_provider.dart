@@ -1,76 +1,58 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class RiderNotificationItem {
-  const RiderNotificationItem({
-    required this.id,
-    required this.title,
-    required this.body,
-    required this.timeLabel,
-    required this.category,
-    this.isRead = false,
-  });
+import '../../../../core/providers/delivery_core_providers.dart';
+import '../../data/delivery_notifications_repository.dart';
 
-  final String id;
-  final String title;
-  final String body;
-  final String timeLabel;
-  final String category; // 'order', 'payout', 'system'
-  final bool isRead;
+export '../../data/delivery_notifications_repository.dart'
+    show RiderNotificationItem;
 
-  RiderNotificationItem copyWith({bool? isRead}) {
-    return RiderNotificationItem(
-      id: id,
-      title: title,
-      body: body,
-      timeLabel: timeLabel,
-      category: category,
-      isRead: isRead ?? this.isRead,
-    );
-  }
-}
+final deliveryNotificationsRepositoryProvider =
+    Provider<DeliveryNotificationsRepository>((ref) {
+  return DeliveryNotificationsRepository(
+    dioClient: ref.watch(deliveryDioClientProvider),
+  );
+});
 
 final deliveryNotificationsProvider = StateNotifierProvider<
     DeliveryNotificationsNotifier, List<RiderNotificationItem>>((ref) {
-  return DeliveryNotificationsNotifier();
+  return DeliveryNotificationsNotifier(
+    ref.watch(deliveryNotificationsRepositoryProvider),
+  );
 });
 
 class DeliveryNotificationsNotifier
     extends StateNotifier<List<RiderNotificationItem>> {
-  DeliveryNotificationsNotifier()
-      : super(const [
-          RiderNotificationItem(
-            id: 'n_1',
-            title: 'Peak Hour Express Surge Active',
-            body:
-                'Earn +₹15 extra per express drop between 12 PM – 3 PM in Ranchi zones.',
-            timeLabel: '10 mins ago',
-            category: 'order',
-          ),
-          RiderNotificationItem(
-            id: 'n_2',
-            title: 'Order #MODAR-90388 Settled',
-            body: '₹70.00 has been credited to your ModaRappid Partner Wallet.',
-            timeLabel: '1 hr ago',
-            category: 'payout',
-          ),
-          RiderNotificationItem(
-            id: 'n_3',
-            title: 'KYC Documents Verified',
-            body:
-                'Your Driving License, Vehicle RC, and UPI payout ID are active.',
-            timeLabel: 'Yesterday',
-            category: 'system',
-            isRead: true,
-          ),
-        ]);
+  DeliveryNotificationsNotifier(this._repo)
+      : super(DeliveryNotificationsRepository.sampleNotifications);
 
-  void markRead(String id) {
+  final DeliveryNotificationsRepository _repo;
+  bool _hasLoaded = false;
+
+  Future<void> loadNotifications({bool force = false}) async {
+    if (_hasLoaded && !force) return;
+    try {
+      final items = await _repo.fetchNotifications();
+      if (!mounted) return;
+      _hasLoaded = true;
+      state = items;
+    } catch (_) {
+      // Keep current/default notifications on unexpected errors.
+    }
+  }
+
+  Future<void> markRead(String id) async {
     state = [
       for (final n in state) n.id == id ? n.copyWith(isRead: true) : n,
     ];
+    try {
+      await _repo.markRead(id);
+    } catch (_) {}
   }
 
-  void markAllRead() {
+  Future<void> markAllRead() async {
     state = [for (final n in state) n.copyWith(isRead: true)];
+    try {
+      await _repo.markAllRead();
+    } catch (_) {}
   }
 }

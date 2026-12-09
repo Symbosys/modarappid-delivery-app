@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
 import '../../data/delivery_earnings_repository.dart';
 
@@ -132,7 +133,10 @@ class DeliveryEarningsNotifier extends StateNotifier<DeliveryEarningsState> {
       );
     } catch (e) {
       if (!mounted) return;
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
+      );
     }
   }
 
@@ -192,7 +196,7 @@ class DeliveryEarningsNotifier extends StateNotifier<DeliveryEarningsState> {
       if (!mounted) return false;
       state = state.copyWith(
         isWithdrawing: false,
-        errorMessage: e.toString(),
+        errorMessage: e is DeliveryApiException ? e.message : e.toString(),
       );
       return false;
     }

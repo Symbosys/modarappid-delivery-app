@@ -106,7 +106,9 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
     this._storage,
     this._locationService,
     this._socketService,
-  ) : super(const DeliveryDashboardState());
+  ) : super(const DeliveryDashboardState()) {
+    _listenSocketEvents();
+  }
 
   final DeliveryDashboardRepository _repo;
   final DeliveryStorageService _storage;
@@ -114,6 +116,55 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
   final SocketTrackingService _socketService;
 
   Timer? _countdownTimer;
+  StreamSubscription<Map<String, dynamic>>? _newRequestSub;
+  StreamSubscription<Map<String, dynamic>>? _orderUpdateSub;
+
+  void _listenSocketEvents() {
+    _newRequestSub = _socketService.newRequestStream.listen((payload) {
+      if (!mounted) return;
+      final incoming = DeliveryOrderTask.fromJson(payload);
+      if (incoming.orderId.isEmpty) return;
+
+      final alreadyQueued =
+          state.availableOrders.any((o) => o.orderId == incoming.orderId);
+      final updatedQueue = alreadyQueued
+          ? state.availableOrders
+          : [incoming, ...state.availableOrders];
+      state = state.copyWith(availableOrders: updatedQueue);
+
+      if (state.isOnline && state.activeOrder == null) {
+        triggerIncomingRequest(incoming);
+      }
+    });
+
+    _orderUpdateSub = _socketService.orderUpdateStream.listen((payload) {
+      if (!mounted) return;
+      final active = state.activeOrder;
+      final orderId = payload['orderId']?.toString();
+      final status = payload['status']?.toString();
+      if (active != null &&
+          orderId != null &&
+          orderId == active.orderId &&
+          status != null &&
+          status.isNotEmpty) {
+        updateActiveOrderStage(DeliveryOrderStage.fromString(status));
+      }
+    });
+  }
+
+  Future<void> _connectSocketAndJoinRooms({String? activeOrderId}) async {
+    try {
+      final token = await _storage.getAccessToken();
+      final riderId = await _storage.getRiderId();
+      _socketService.connect(authToken: token);
+      if (riderId != null && riderId.isNotEmpty) {
+        _socketService.joinPartnerRoom(riderId);
+      }
+      if (activeOrderId != null && activeOrderId.isNotEmpty) {
+        _socketService.joinOrderRoom(activeOrderId);
+      }
+    } catch (_) {}
+  }
 
   Future<void> loadDashboard() async {
     state = state.copyWith(isLoading: true, clearError: true);
@@ -155,6 +206,9 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
 
       if (nextIncoming != null) {
         _startRequestCountdown();
+      }
+      if (nextOnline) {
+        unawaited(_connectSocketAndJoinRooms(activeOrderId: nextActive?.orderId));
       }
     } catch (e) {
       if (!mounted) return;
@@ -202,10 +256,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
         gpsLabel = 'GPS Ready • Zone Mode';
       }
 
-      try {
-        final token = await _storage.getAccessToken();
-        _socketService.connect(authToken: token);
-      } catch (_) {}
+      await _connectSocketAndJoinRooms(activeOrderId: state.activeOrder?.orderId);
 
       if (!mounted) return;
 
@@ -354,6 +405,8 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _newRequestSub?.cancel();
+    _orderUpdateSub?.cancel();
     super.dispose();
   }
 }

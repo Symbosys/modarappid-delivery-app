@@ -29,6 +29,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(deliveryDashboardProvider.notifier).loadDashboard();
+        ref.read(deliveryNotificationsProvider.notifier).loadNotifications();
       }
     });
   }

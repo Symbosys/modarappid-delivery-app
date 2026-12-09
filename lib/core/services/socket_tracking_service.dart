@@ -8,16 +8,21 @@ import '../constants/delivery_api_constants.dart';
 class SocketTrackingService {
   io.Socket? _socket;
   bool _isConnected = false;
+  String? _partnerId;
 
   final StreamController<bool> _connectionController =
       StreamController<bool>.broadcast();
   final StreamController<Map<String, dynamic>> _orderUpdateController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _newRequestController =
       StreamController<Map<String, dynamic>>.broadcast();
 
   bool get isConnected => _isConnected;
   Stream<bool> get connectionStream => _connectionController.stream;
   Stream<Map<String, dynamic>> get orderUpdateStream =>
       _orderUpdateController.stream;
+  Stream<Map<String, dynamic>> get newRequestStream =>
+      _newRequestController.stream;
 
   void connect({String? authToken}) {
     if (_socket != null && _isConnected) return;
@@ -40,6 +45,10 @@ class SocketTrackingService {
     _socket?.onConnect((_) {
       _isConnected = true;
       _connectionController.add(true);
+      final pid = _partnerId;
+      if (pid != null && pid.isNotEmpty) {
+        _socket?.emit('join_partner_room', <String, dynamic>{'partnerId': pid});
+      }
     });
 
     _socket?.onDisconnect((_) {
@@ -53,7 +62,25 @@ class SocketTrackingService {
       }
     });
 
+    _socket?.on('delivery:new_request', (data) {
+      if (data is Map) {
+        _newRequestController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
     _socket?.connect();
+  }
+
+  void joinPartnerRoom(String partnerId) {
+    final normalized = partnerId.trim();
+    if (normalized.isEmpty) return;
+    _partnerId = normalized;
+    if (_socket != null && _isConnected) {
+      _socket?.emit(
+        'join_partner_room',
+        <String, dynamic>{'partnerId': normalized},
+      );
+    }
   }
 
   void joinOrderRoom(String orderId) {
@@ -89,5 +116,6 @@ class SocketTrackingService {
     disconnect();
     _connectionController.close();
     _orderUpdateController.close();
+    _newRequestController.close();
   }
 }
