@@ -41,7 +41,12 @@ class DeliveryAuthRepository {
         return profile;
       }
     } catch (_) {
-      // Fall back to cached local rider profile during offline/frontend build mode
+      // Clear check: if refresh token was rejected (401/403), stay logged out;
+      // otherwise keep cached profile during offline/transient network failures.
+    }
+
+    if (!(await _storage.hasSession())) {
+      return null;
     }
 
     return _readCachedProfile();

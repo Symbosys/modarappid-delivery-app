@@ -215,18 +215,12 @@ class _ActiveDeliveryScreenState extends ConsumerState<ActiveDeliveryScreen> {
     }
 
     final enteredOtp = _otpController.text.trim();
-    final hasLocalDemoOtp = order.deliveryOtp.trim().isNotEmpty;
-    if (enteredOtp.length != 4 ||
-        (hasLocalDemoOtp && enteredOtp != order.deliveryOtp.trim())) {
+    if (enteredOtp.length != 4) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text(
-              hasLocalDemoOtp
-                  ? 'Enter the 4-digit customer OTP (${order.deliveryOtp})'
-                  : 'Enter the 4-digit customer Delivery OTP',
-            ),
+          const SnackBar(
+            content: Text('Enter the 4-digit customer Delivery OTP'),
             backgroundColor: AppColors.danger,
             behavior: SnackBarBehavior.floating,
           ),

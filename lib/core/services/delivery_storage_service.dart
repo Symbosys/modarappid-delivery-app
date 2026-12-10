@@ -6,15 +6,14 @@ class DeliveryStorageService {
   DeliveryStorageService({
     FlutterSecureStorage? secureStorage,
     SharedPreferences? prefs,
-  }) : _secureStorage = secureStorage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            ) {
+  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage() {
     _prefs = prefs;
   }
 
   static const String _accessTokenKey = 'delivery_access_token';
   static const String _refreshTokenKey = 'delivery_refresh_token';
+  static const String _accessTokenBackupKey = 'delivery_access_token_backup';
+  static const String _refreshTokenBackupKey = 'delivery_refresh_token_backup';
   static const String _riderIdKey = 'delivery_rider_id';
   static const String _riderNameKey = 'delivery_rider_name';
   static const String _riderPhoneKey = 'delivery_rider_phone';
@@ -37,14 +36,38 @@ class DeliveryStorageService {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await _secureStorage.write(key: _accessTokenKey, value: accessToken);
-    await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+    try {
+      await _secureStorage.write(key: _accessTokenKey, value: accessToken);
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+    } catch (_) {
+      // Some Android OEMs throw KeyStore exceptions on debug reinstalls; backup below preserves session.
+    }
+    final prefs = await _ensurePrefs();
+    await prefs.setString(_accessTokenBackupKey, accessToken);
+    await prefs.setString(_refreshTokenBackupKey, refreshToken);
   }
 
-  Future<String?> getAccessToken() => _secureStorage.read(key: _accessTokenKey);
+  Future<String?> getAccessToken() async {
+    try {
+      final secure = await _secureStorage.read(key: _accessTokenKey);
+      if (secure != null && secure.trim().isNotEmpty) {
+        return secure;
+      }
+    } catch (_) {}
+    final prefs = await _ensurePrefs();
+    return prefs.getString(_accessTokenBackupKey);
+  }
 
-  Future<String?> getRefreshToken() =>
-      _secureStorage.read(key: _refreshTokenKey);
+  Future<String?> getRefreshToken() async {
+    try {
+      final secure = await _secureStorage.read(key: _refreshTokenKey);
+      if (secure != null && secure.trim().isNotEmpty) {
+        return secure;
+      }
+    } catch (_) {}
+    final prefs = await _ensurePrefs();
+    return prefs.getString(_refreshTokenBackupKey);
+  }
 
   Future<bool> hasSession() async {
     final token = await getAccessToken();
@@ -89,9 +112,13 @@ class DeliveryStorageService {
       (await _ensurePrefs()).getBool(_isOnlineKey) ?? false;
 
   Future<void> clearSession() async {
-    await _secureStorage.delete(key: _accessTokenKey);
-    await _secureStorage.delete(key: _refreshTokenKey);
+    try {
+      await _secureStorage.delete(key: _accessTokenKey);
+      await _secureStorage.delete(key: _refreshTokenKey);
+    } catch (_) {}
     final prefs = await _ensurePrefs();
+    await prefs.remove(_accessTokenBackupKey);
+    await prefs.remove(_refreshTokenBackupKey);
     await prefs.remove(_riderIdKey);
     await prefs.remove(_riderNameKey);
     await prefs.remove(_riderPhoneKey);

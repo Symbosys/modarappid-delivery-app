@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pinput/pinput.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1380,5 +1382,71 @@ void main() {
       expect(find.text('Login to Continue'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('DeliveryStorageService preserves tokens even if secure storage throws',
+        () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeliveryStorageService(
+        secureStorage: _FailingSecureStorage(),
+        prefs: prefs,
+      );
+
+      await storage.saveTokens(
+        accessToken: 'jwt_access_test',
+        refreshToken: 'jwt_refresh_test',
+      );
+      expect(await storage.hasSession(), isTrue);
+      expect(await storage.getAccessToken(), 'jwt_access_test');
+      expect(await storage.getRefreshToken(), 'jwt_refresh_test');
+
+      await storage.clearSession();
+      expect(await storage.hasSession(), isFalse);
+      expect(await storage.getAccessToken(), isNull);
+    });
   });
+}
+
+class _FailingSecureStorage extends FlutterSecureStorage {
+  const _FailingSecureStorage();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(code: 'KEYSTORE_WRITE_ERR');
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(code: 'BAD_DECRYPT');
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(code: 'KEYSTORE_DEL_ERR');
+  }
 }

@@ -29,9 +29,9 @@ class DeliveryApiConstants {
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      // 127.0.0.1 works over USB (`adb reverse tcp:3000 tcp:3000`);
-      // DeliveryDioClient auto-falls back to 10.0.2.2 on emulators.
-      return 'http://127.0.0.1:3000/v1';
+      // PC Wi-Fi LAN IP for physical Android devices on the same Wi-Fi;
+      // DeliveryDioClient auto-falls back to 127.0.0.1 (USB adb reverse) & 10.0.2.2 (emulator).
+      return 'http://192.168.31.106:3000/v1';
     }
 
     return 'http://localhost:3000/v1';
@@ -40,8 +40,8 @@ class DeliveryApiConstants {
   static String get activeBaseUrl => _resolvedBaseUrl ?? defaultBaseUrl;
 
   static const List<String> androidFallbackBaseUrls = <String>[
-    'http://10.0.2.2:3000/v1',
     'http://127.0.0.1:3000/v1',
+    'http://10.0.2.2:3000/v1',
   ];
 
   /// Derives the root Socket.IO host URL by stripping a trailing `/v1`.

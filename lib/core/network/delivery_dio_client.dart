@@ -152,7 +152,9 @@ class DeliveryDioClient {
                 return;
               }
             }
-            onSessionExpired?.call();
+            if (!(await _storage.hasSession())) {
+              onSessionExpired?.call();
+            }
           }
           handler.next(err);
         },
@@ -217,8 +219,15 @@ class DeliveryDioClient {
       }
       completer.complete(null);
       return null;
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      // Clear persisted session only when the server explicitly rejects the refresh token.
+      if (code == 401 || code == 403) {
+        await _storage.clearSession();
+      }
+      completer.complete(null);
+      return null;
     } catch (_) {
-      await _storage.clearSession();
       completer.complete(null);
       return null;
     } finally {

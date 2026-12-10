@@ -10,28 +10,20 @@ class DeliveryOrdersRepository {
   final DeliveryDioClient _dio;
 
   Future<List<DeliveryOrderTask>> fetchOrders() async {
-    try {
-      final response = await _dio.get<dynamic>(DeliveryApiConstants.orders);
-      final data = response.data;
-      final List<dynamic> list;
-      if (data is Map<String, dynamic> && data['data'] is List) {
-        list = data['data'] as List<dynamic>;
-      } else if (data is List) {
-        list = data;
-      } else {
-        list = const [];
-      }
-      if (list.isNotEmpty) {
-        return list
-            .whereType<Map<String, dynamic>>()
-            .map(DeliveryOrderTask.fromJson)
-            .toList();
-      }
-    } on DeliveryApiException catch (e) {
-      if (!e.isNotFound && !e.isNetworkError) rethrow;
+    final response = await _dio.get<dynamic>(DeliveryApiConstants.orders);
+    final data = response.data;
+    final List<dynamic> list;
+    if (data is Map<String, dynamic> && data['data'] is List) {
+      list = data['data'] as List<dynamic>;
+    } else if (data is List) {
+      list = data;
+    } else {
+      list = const [];
     }
-
-    return sampleHistoryOrders();
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(DeliveryOrderTask.fromJson)
+        .toList();
   }
 
   Future<DeliveryOrderTask?> fetchOrderDetails(String orderId) async {

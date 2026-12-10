@@ -96,7 +96,7 @@ class DeliveryOrderTask {
     this.surgeBonus = 0,
     required this.paymentMethod,
     this.items = const [],
-    this.deliveryOtp = '4829',
+    this.deliveryOtp = '',
     this.placedAt,
   });
 
@@ -223,7 +223,7 @@ class DeliveryOrderTask {
           .whereType<Map<String, dynamic>>()
           .map(DeliveryOrderItemSummary.fromJson)
           .toList(),
-      deliveryOtp: json['deliveryOtp']?.toString() ?? '4829',
+      deliveryOtp: json['deliveryOtp']?.toString() ?? '',
       placedAt: DateTime.tryParse(json['placedAt']?.toString() ?? ''),
     );
   }
