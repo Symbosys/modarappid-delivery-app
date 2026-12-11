@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/delivery_dio_client.dart';
 import '../../../../core/providers/delivery_core_providers.dart';
+import '../../../../core/services/delivery_push_alert_service.dart';
 import '../../../../core/services/delivery_storage_service.dart';
 import '../../../../core/services/location_tracking_service.dart';
 import '../../../../core/services/socket_tracking_service.dart';
@@ -97,6 +98,7 @@ final deliveryDashboardProvider =
     ref.watch(deliveryStorageServiceProvider),
     ref.watch(locationTrackingServiceProvider),
     ref.watch(socketTrackingServiceProvider),
+    ref.watch(deliveryDioClientProvider),
   );
 });
 
@@ -106,6 +108,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
     this._storage,
     this._locationService,
     this._socketService,
+    this._dioClient,
   ) : super(const DeliveryDashboardState()) {
     _listenSocketEvents();
   }
@@ -114,10 +117,12 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
   final DeliveryStorageService _storage;
   final LocationTrackingService _locationService;
   final SocketTrackingService _socketService;
+  final DeliveryDioClient _dioClient;
 
   Timer? _countdownTimer;
   StreamSubscription<Map<String, dynamic>>? _newRequestSub;
   StreamSubscription<Map<String, dynamic>>? _orderUpdateSub;
+  StreamSubscription<Map<String, dynamic>>? _fcmOfferSub;
 
   void _listenSocketEvents() {
     _newRequestSub = _socketService.newRequestStream.listen((payload) {
@@ -148,6 +153,13 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
           status != null &&
           status.isNotEmpty) {
         updateActiveOrderStage(DeliveryOrderStage.fromString(status));
+      }
+    });
+
+    _fcmOfferSub =
+        DeliveryPushAlertService.instance.incomingOfferStream.listen((_) {
+      if (mounted) {
+        unawaited(loadDashboard());
       }
     });
   }
@@ -206,7 +218,9 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
 
       if (nextIncoming != null) {
         _startRequestCountdown();
+        unawaited(DeliveryPushAlertService.instance.startRinging());
       }
+      unawaited(DeliveryPushAlertService.instance.syncTokenWithBackend(_dioClient));
       if (nextOnline) {
         unawaited(_connectSocketAndJoinRooms(activeOrderId: nextActive?.orderId));
       }
@@ -281,6 +295,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
       }
     } else {
       _countdownTimer?.cancel();
+      unawaited(DeliveryPushAlertService.instance.stopRinging());
       try {
         _socketService.disconnect();
       } catch (_) {}
@@ -303,6 +318,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
       incomingRequest: req,
       requestSecondsRemaining: 30,
     );
+    unawaited(DeliveryPushAlertService.instance.startRinging());
     _startRequestCountdown();
   }
 
@@ -315,10 +331,12 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
       }
       if (state.incomingRequest == null) {
         timer.cancel();
+        unawaited(DeliveryPushAlertService.instance.stopRinging());
         return;
       }
       if (state.requestSecondsRemaining <= 1) {
         timer.cancel();
+        unawaited(DeliveryPushAlertService.instance.stopRinging());
         state = state.copyWith(
           clearIncomingRequest: true,
           requestSecondsRemaining: 0,
@@ -333,6 +351,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
 
   Future<DeliveryOrderTask?> acceptOrder(DeliveryOrderTask order) async {
     _countdownTimer?.cancel();
+    unawaited(DeliveryPushAlertService.instance.stopRinging());
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final accepted = await _repo.acceptOrder(order);
@@ -366,6 +385,7 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
 
   Future<void> rejectIncomingRequest(String orderId) async {
     _countdownTimer?.cancel();
+    unawaited(DeliveryPushAlertService.instance.stopRinging());
     try {
       await _repo.rejectOrder(orderId);
     } catch (_) {}
@@ -407,6 +427,8 @@ class DeliveryDashboardNotifier extends StateNotifier<DeliveryDashboardState> {
     _countdownTimer?.cancel();
     _newRequestSub?.cancel();
     _orderUpdateSub?.cancel();
+    _fcmOfferSub?.cancel();
+    unawaited(DeliveryPushAlertService.instance.stopRinging());
     super.dispose();
   }
 }

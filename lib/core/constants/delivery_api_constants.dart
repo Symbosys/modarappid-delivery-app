@@ -68,6 +68,7 @@ class DeliveryApiConstants {
 
   // Onboarding, Profile & Duty Status
   static const String profile = '/delivery/profile';
+  static const String fcmToken = '/delivery/fcm-token';
   static const String onboarding = '/delivery/onboarding';
   static const String kycSubmit = '/delivery/kyc/submit';
   static const String kycStatus = '/delivery/kyc/status';
