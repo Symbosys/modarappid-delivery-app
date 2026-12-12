@@ -10,7 +10,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../constants/delivery_api_constants.dart';
 import '../network/delivery_dio_client.dart';
 
-const String kRiderOrderRingChannelId = 'rider_order_ring';
+const String kRiderOrderRingChannelId = 'rider_order_ring_v2';
+const String kRiderOrderVisualChannelId = 'rider_order_visual';
 const int _kRiderRingNotificationId = 9901;
 
 final FlutterLocalNotificationsPlugin _riderBgNotifications =
@@ -31,6 +32,7 @@ Future<void> deliveryFirebaseBackgroundHandler(RemoteMessage message) async {
   final androidPlugin = _riderBgNotifications
       .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
+  await androidPlugin?.deleteNotificationChannel('rider_order_ring');
   await androidPlugin?.createNotificationChannel(
     const AndroidNotificationChannel(
       kRiderOrderRingChannelId,
@@ -43,6 +45,12 @@ Future<void> deliveryFirebaseBackgroundHandler(RemoteMessage message) async {
       audioAttributesUsage: AudioAttributesUsage.alarm,
     ),
   );
+
+  // When FCM carries a notification payload, Android OS displays & plays the
+  // custom channel sound directly even when the app was swiped from Recents.
+  if (message.notification != null) {
+    return;
+  }
 
   final data = message.data;
   final title =
@@ -87,6 +95,8 @@ class DeliveryPushAlertService {
   AudioPlayer? _audioPlayer;
   bool _initialized = false;
   bool _isRinging = false;
+  bool _isStartingRing = false;
+  int _ringSessionId = 0;
   String? _lastSyncedToken;
 
   final StreamController<Map<String, dynamic>> _incomingOfferController =
@@ -124,6 +134,7 @@ class DeliveryPushAlertService {
       final androidPlugin = _localNotifications
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.deleteNotificationChannel('rider_order_ring');
       await androidPlugin?.createNotificationChannel(
         const AndroidNotificationChannel(
           kRiderOrderRingChannelId,
@@ -136,12 +147,33 @@ class DeliveryPushAlertService {
           audioAttributesUsage: AudioAttributesUsage.alarm,
         ),
       );
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          kRiderOrderVisualChannelId,
+          'Delivery Offer Heads-Up Alerts',
+          description: 'Visual alerts while app is open and ringing in-app',
+          importance: Importance.high,
+          playSound: false,
+          enableVibration: true,
+        ),
+      );
+
+      await androidPlugin?.requestNotificationsPermission();
 
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
         sound: true,
         badge: true,
       );
+
+      final initialMsg = await FirebaseMessaging.instance.getInitialMessage();
+      if (initialMsg != null) {
+        await stopRinging();
+        final initData = Map<String, dynamic>.from(initialMsg.data);
+        if (initData.isNotEmpty) {
+          _incomingOfferController.add(initData);
+        }
+      }
 
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         final data = Map<String, dynamic>.from(message.data);
@@ -155,17 +187,27 @@ class DeliveryPushAlertService {
             title.toLowerCase().contains('pickup');
 
         if (isOffer) {
-          startRinging();
+          if (data['ring'] != 'false') {
+            startRinging();
+          }
           _incomingOfferController.add(data);
         }
+        // In foreground AudioPlayer loops the ringtone; keep system banner silent
+        // to avoid a second overlapping Android FLAG_INSISTENT ringer.
         showForegroundNotification(
           title: title,
           body: body,
-          insistent: isOffer,
+          insistent: false,
         );
       });
 
-      FirebaseMessaging.onMessageOpenedApp.listen((_) => stopRinging());
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage msg) async {
+        await stopRinging();
+        final data = Map<String, dynamic>.from(msg.data);
+        if (data.isNotEmpty) {
+          _incomingOfferController.add(data);
+        }
+      });
     } catch (_) {
       // Non-fatal on headless/non-Play-Services environments
     }
@@ -209,15 +251,21 @@ class DeliveryPushAlertService {
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            kRiderOrderRingChannelId,
-            'Incoming Delivery Offers',
+            insistent ? kRiderOrderRingChannelId : kRiderOrderVisualChannelId,
+            insistent
+                ? 'Incoming Delivery Offers'
+                : 'Delivery Offer Heads-Up Alerts',
             channelDescription:
                 'Urgent ringing alerts for nearby 30-min pickup offers',
-            importance: Importance.max,
-            priority: Priority.max,
-            playSound: true,
-            sound: const RawResourceAndroidNotificationSound('order_ring'),
-            audioAttributesUsage: AudioAttributesUsage.alarm,
+            importance: insistent ? Importance.max : Importance.high,
+            priority: insistent ? Priority.max : Priority.high,
+            playSound: insistent,
+            sound: insistent
+                ? const RawResourceAndroidNotificationSound('order_ring')
+                : null,
+            audioAttributesUsage: insistent
+                ? AudioAttributesUsage.alarm
+                : AudioAttributesUsage.notification,
             additionalFlags:
                 insistent ? Int32List.fromList(<int>[4]) : null,
           ),
@@ -227,26 +275,74 @@ class DeliveryPushAlertService {
   }
 
   Future<void> startRinging() async {
-    if (_isWidgetTest || _isRinging) return;
+    if (_isWidgetTest || _isRinging || _isStartingRing) return;
     _isRinging = true;
+    _isStartingRing = true;
+    final session = ++_ringSessionId;
     try {
-      _audioPlayer ??= AudioPlayer();
-      await _audioPlayer!.setReleaseMode(ReleaseMode.loop);
-      await _audioPlayer!.setVolume(1.0);
-      await _audioPlayer!.play(AssetSource('sounds/order_ring.wav'));
+      final stale = _audioPlayer;
+      _audioPlayer = null;
+      if (stale != null) {
+        try {
+          await stale.stop();
+          await stale.dispose();
+        } catch (_) {}
+      }
+
+      final player = AudioPlayer();
+      _audioPlayer = player;
+      await player.setReleaseMode(ReleaseMode.loop);
+      if (!_isRinging || session != _ringSessionId) {
+        await player.dispose();
+        if (_audioPlayer == player) _audioPlayer = null;
+        return;
+      }
+
+      await player.setVolume(1.0);
+      if (!_isRinging || session != _ringSessionId) {
+        await player.dispose();
+        if (_audioPlayer == player) _audioPlayer = null;
+        return;
+      }
+
+      await player.play(AssetSource('sounds/order_ring.mp3'));
+      if (!_isRinging || session != _ringSessionId) {
+        await player.stop();
+        await player.dispose();
+        if (_audioPlayer == player) _audioPlayer = null;
+      }
     } catch (_) {
       _isRinging = false;
+    } finally {
+      _isStartingRing = false;
     }
   }
 
   Future<void> stopRinging() async {
     _isRinging = false;
-    try {
-      await _audioPlayer?.stop();
-    } catch (_) {}
+    _isStartingRing = false;
+    _ringSessionId++;
+
+    final player = _audioPlayer;
+    _audioPlayer = null;
+    if (player != null) {
+      try {
+        await player.stop();
+      } catch (_) {}
+      try {
+        await player.release();
+      } catch (_) {}
+      try {
+        await player.dispose();
+      } catch (_) {}
+    }
+
     if (!_isWidgetTest && !kIsWeb) {
       try {
         await _localNotifications.cancel(_kRiderRingNotificationId);
+      } catch (_) {}
+      try {
+        await _localNotifications.cancelAll();
       } catch (_) {}
     }
   }
